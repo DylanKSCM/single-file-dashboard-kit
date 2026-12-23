@@ -2,6 +2,8 @@
 
 **Build an HTML dashboard that is one file: double-click it, email it or drop it in a shared folder, and it looks and works like a finished product. No server, no install, no internet connection.**
 
+**[Try the live demo](https://dylankscm.github.io/single-file-dashboard-kit/demo/dashboard.html)** (made-up data)
+
 ![Demo dashboard, light theme](screenshots/dashboard-light.png)
 
 ## The problem
