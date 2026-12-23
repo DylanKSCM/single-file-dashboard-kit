@@ -92,7 +92,9 @@ These matter once a page is many megabytes or has thousands of rows:
 ## Limits
 
 - It needs a recent browser. It relies on CSS `color-mix()`, `@property` and `backdrop-filter`.
-- `checks/browser_check.py` was run in headless Chrome and Edge on Windows. Firefox, Safari and phones have not been tested.
+- `checks/browser_check.py` was run in headless Chrome and Edge on Windows. Firefox, Safari, phones and printing have not been tested.
+- The switch to the lighter look above 8 MB is tested in code, but no real multi-megabyte page has been timed in a browser.
+- `SKILL.md` has not been tried as an installed skill yet.
 - The contrast check covers text on flat and gradient surfaces. It does not measure the soft background light behind the glass.
 - The injector follows a page's dark mode if it uses `data-theme="dark"` or a `dark` / `dark-mode` class. Pages that only follow the system setting stay on the light look.
 - It is for web pages, not email. Mail clients ignore most of this CSS.
