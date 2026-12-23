@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- this page already contains the kit, so the injector should leave it alone -->
+<meta name="dashboard-skin" content="off">
+<title>Example Outfitters: weekly sales (synthetic data)</title>
+<style>
+/* ============================================================================
+   Brand tokens. THE ONE PLACE TO REBRAND.
+   Change these values and every accent, header, table head, hover, focus ring,
+   shadow and ambient light follows. Paste this block first, before
+   dashboard.css and glass-motion.css. The injector adds it for you when a page
+   has no --brand of its own.
+
+   Status colours (green / amber / red) are NOT here on purpose: they live in
+   dashboard.css and never change with the brand.
+
+   After editing, run:  python checks/check.py
+   It checks the text contrast of these pairs in both themes.
+   ============================================================================ */
+:root{
+  --brand:#3b5bdb;         /* fills with white text: active button, highlight        */
+  --brand-dark:#1e2f7a;    /* header gradient start, table heads (white text)        */
+  --brand-mid:#2c46b0;     /* header gradient end, table head hover (white text)     */
+  --brand-soft:#e7ecff;    /* row hover, total row, soft button fill                 */
+  --brand-text:#2f49b8;    /* brand-coloured text and focus rings on light surfaces  */
+  --brand-accent:#0ea5e9;  /* second colour in the ambient background light          */
+}
+[data-theme=dark]{
+  --brand-dark:#26357f;
+  --brand-mid:#3049ad;
+  --brand-soft:#1c2547;
+  --brand-text:#a5b8ff;    /* lighter, so it reads on dark surfaces                  */
+  --brand-accent:#1d4ed8;
+}
+
+/* ============================================================================
+   Single-file dashboard kit: base styles
+   Paste into the page's <style> block AFTER brand.css. These pages are opened
+   straight from disk (file://), so nothing is linked: no external .css, no CDN.
+   Light is the base; data-theme="dark" on <html> switches to dark.
+   ============================================================================ */
+
+/* --- Neutral and status tokens (brand tokens are in brand.css) ------------- */
+:root{
+  --bg:#f4f6f9;         /* page background                    */
+  --card:#fff;          /* card / surface background          */
+  --txt:#1a1a2e;        /* primary text                       */
+  --txt2:#555;          /* secondary / muted text             */
+  --bdr:#e2e8f0;        /* borders / dividers                 */
+  --shd:0 2px 8px rgba(0,0,0,.06);  /* card shadow            */
+  --r:10px;             /* standard border-radius             */
+  /* status: only ever means at goal / close / behind */
+  --ok:#2e9e4f;--ok2:#4cc36f;--ok-bg:#e8f5e9;--ok-txt:#2e7d32;
+  --near:#f59e0b;--near2:#fbc02d;--near-bg:#fff3e0;--near-txt:#a84300;
+  --bad:#e53935;--bad2:#ef7370;--bad-bg:#ffebee;--bad-txt:#c62828;
+  /* tile groups: categories, not status, so none of these is green, amber or red */
+  --grp1:var(--brand);--grp2:#0891b2;--grp3:#8b5cf6;--grp4:#64748b;
+}
+[data-theme=dark]{
+  --bg:#0f1117;--card:#1a1d2e;--txt:#e2e8f0;--txt2:#94a3b8;--bdr:#2d3348;
+  --shd:0 2px 8px rgba(0,0,0,.3);
+  --ok-bg:#1b3a1b;--ok-txt:#81c784;
+  --near-bg:#3a2a10;--near-txt:#ffb74d;
+  --bad-bg:#3a1515;--bad-txt:#ef9a9a;
+}
+
+/* --- Base ----------------------------------------------------------------- */
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);line-height:1.5;font-size:14px}
+:focus-visible{outline:2px solid var(--brand-text);outline-offset:2px}
+
+/* Container: fills wide and ultrawide screens, centered, capped.
+   IMPORTANT: plain px max-width only. Do NOT use clamp()+vw here, or auto-fit
+   on the grids below. On very heavy pages (many MB, tens of thousands of nodes)
+   those re-evaluate on every zoom step and have crashed the Chromium renderer.
+   Fixed columns plus width:100% tables already fill the wider container. */
+.ctr{max-width:2400px;margin:0 auto;padding:20px}
+
+/* --- Header --------------------------------------------------------------- */
+.hdr{background:linear-gradient(135deg,var(--brand-dark),var(--brand-mid));color:#fff;padding:18px 24px;border-radius:var(--r);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:4px}
+.hdr-l{display:flex;align-items:center;gap:14px}.hdr-l img{height:44px}
+.hdr-t h1{font-size:1.25rem;font-weight:700}.hdr-t p{font-size:.78rem;opacity:.9}
+.hdr-r{display:flex;align-items:center;gap:18px;font-size:.82rem}
+.hdr-s{text-align:center}.hdr-s .v{font-size:1.3rem;font-weight:700}.hdr-s .l{font-size:.68rem;opacity:.9;text-transform:uppercase}
+.tb{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.35);color:#fff;padding:5px 12px;border-radius:16px;cursor:pointer;font-size:.75rem}.tb:hover{background:rgba(0,0,0,.4)}
+.hdr :focus-visible{outline-color:#fff}
+
+/* --- Sticky filter bar ---------------------------------------------------- */
+.fbar{position:sticky;top:0;z-index:100;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px 16px;margin-bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.fbar label{font-size:.7rem;font-weight:600;color:var(--txt2);text-transform:uppercase}
+.fbar select{font-size:.78rem;padding:4px 8px;border:1px solid var(--bdr);border-radius:6px;background:var(--card);color:var(--txt);max-width:180px}
+.fbar button{font-size:.72rem;padding:4px 12px;border:1px solid var(--bdr);border-radius:6px;background:var(--brand-soft);color:var(--brand-text);cursor:pointer;font-weight:600}
+.fbar button:hover,[data-theme=dark] .fbar button:hover{background:var(--brand);color:#fff}
+
+/* --- Section titles ------------------------------------------------------- */
+.stit{font-size:1.1rem;font-weight:700;margin:18px 0 10px;display:flex;align-items:center;gap:8px}
+
+/* --- Cards & metric grids ------------------------------------------------- */
+.cd{background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:16px;box-shadow:var(--shd)}
+.cd h3{font-size:.9rem;margin-bottom:8px;color:var(--brand-text)}
+
+/* Core-metric card row (big tiles): 4 fixed columns, steps down on narrow. */
+.c4g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:1100px){.c4g{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.c4g{grid-template-columns:1fr}}
+.cc .ci{font-size:1.4rem;margin-bottom:4px}
+.cc .cl{font-size:.7rem;text-transform:uppercase;color:var(--txt2);font-weight:600;letter-spacing:.4px}
+.cc .cv{font-size:1.7rem;font-weight:800;margin:3px 0}
+.cc .cg{font-size:.72rem;color:var(--txt2);margin-bottom:6px}
+.cd2{font-size:.72rem;color:var(--txt2)}.cd2 div{margin:1px 0}
+
+/* KPI tile grid: 8 fixed columns, steps down. Left border = tile group
+   (.kc.kgN, so the glass layer's border colour does not win over it). */
+.kg{display:grid;grid-template-columns:repeat(8,1fr);gap:9px;margin-bottom:16px}
+@media(max-width:1400px){.kg{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:900px){.kg{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:600px){.kg{grid-template-columns:repeat(2,1fr)}}
+.kc{text-align:center;padding:10px 5px}
+.kc .kl{font-size:.62rem;text-transform:uppercase;color:var(--txt);font-weight:800;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc .kv{font-size:1.1rem;font-weight:800}
+.kc .ks{font-size:.6rem;color:var(--txt2);margin-top:2px;font-weight:700}
+.kc.kg1{border-left:3px solid var(--grp1)}.kc.kg2{border-left:3px solid var(--grp2)}.kc.kg3{border-left:3px solid var(--grp3)}.kc.kg4{border-left:3px solid var(--grp4)}
+
+/* --- Progress bars (goal attainment). Status colours, never the brand. ---- */
+.pb{height:7px;background:var(--bdr);border-radius:4px;overflow:hidden;margin-bottom:6px}
+.pf{height:100%;border-radius:4px;transition:width .5s}
+.pg{background:linear-gradient(90deg,var(--ok),var(--ok2))}       /* green  at or above goal */
+.pa{background:linear-gradient(90deg,var(--near),var(--near2))}   /* amber  close            */
+.pr{background:linear-gradient(90deg,var(--bad),var(--bad2))}     /* red    behind           */
+
+/* --- Tables --------------------------------------------------------------- */
+/* Scroll box: horizontal + vertical scroll, sticky header, capped height.
+   padding:0 matters: with the card padding left on, rows show above the sticky header. */
+.tw{padding:0;overflow-x:auto;overflow-y:auto;margin-bottom:16px;max-height:500px;border-radius:var(--r);border:1px solid var(--bdr)}
+table{width:100%;border-collapse:collapse;font-size:.72rem;table-layout:auto}
+thead th{position:sticky;top:0;z-index:2;background:var(--brand-dark);color:#fff;padding:5px 6px;text-align:center;font-weight:600;white-space:nowrap;cursor:pointer;user-select:none}
+thead th:first-child{text-align:left}
+thead th:hover{background:var(--brand-mid)}
+thead th:focus-visible{outline-color:#fff;outline-offset:-3px}
+td{padding:4px 6px;border-bottom:1px solid var(--bdr);white-space:nowrap;text-align:center}
+td.nc{text-align:left}                 /* name column: left-aligned        */
+td.ar{text-align:right}                /* numeric column: right-aligned    */
+.nc{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+tbody tr:hover{background:var(--brand-soft)}
+.tr-tot{background:var(--brand-soft);font-weight:700}.tr-tot td{border-top:2px solid var(--brand)}
+
+/* --- Status pills (green / amber / red) ----------------------------------- */
+.pg2,.pa2,.pr2{padding:2px 9px;border-radius:11px;font-size:.69rem;font-weight:600;display:inline-block}
+.pg2{background:var(--ok-bg);color:var(--ok-txt)}
+.pa2{background:var(--near-bg);color:var(--near-txt)}
+.pr2{background:var(--bad-bg);color:var(--bad-txt)}
+.z-flag{display:inline-block;min-width:18px;padding:0 6px;background:var(--bad-bg);color:var(--bad-txt);border-radius:8px;font-weight:700;font-size:.72rem}
+
+/* --- Table controls (search + sort/toggle row) ---------------------------- */
+.tbl-search{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.tbl-search input{font-size:.78rem;padding:5px 12px 5px 32px;border:1px solid var(--bdr);border-radius:8px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E") no-repeat 10px center;color:var(--txt);width:260px;transition:border-color .2s}
+.tbl-search input::placeholder{color:var(--txt2);font-size:.72rem}
+.tbl-search .ts-count{font-size:.68rem;color:var(--txt2);min-width:80px}
+.rev-ctrl{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.rev-ctrl label{font-size:.7rem;font-weight:600;color:var(--txt2);text-transform:uppercase}
+.rev-ctrl select{font-size:.75rem;padding:3px 8px;border:1px solid var(--bdr);border-radius:6px;background:var(--card);color:var(--txt)}
+.rev-ctrl .tog{display:flex;gap:0}
+.rev-ctrl .tog button{font-size:.72rem;padding:4px 12px;border:1px solid var(--bdr);cursor:pointer;background:var(--card);color:var(--txt)}
+.rev-ctrl .tog button:first-of-type{border-radius:6px 0 0 6px}
+.rev-ctrl .tog button:last-of-type{border-radius:0 6px 6px 0}
+.rev-ctrl .tog button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+
+/* --- Print ---------------------------------------------------------------- */
+@media print{.fbar,.tb,.rev-ctrl{display:none}.tw{max-height:none}}
+
+/* ============================================================================
+   Single-file dashboard kit: glass + motion styles
+   Paste AFTER brand.css and dashboard.css, in the same style block.
+   Also used on its own by skin/dashboard_skin.py, so every token it reads from
+   the page has a fallback. Very large page? Put class="dash-lite" on <html>.
+   ============================================================================ */
+
+/* --- Edge properties for the stretchy highlight (clip-path inset per edge) --- */
+@property --pt{syntax:'<length>';inherits:false;initial-value:0px}
+@property --pb{syntax:'<length>';inherits:false;initial-value:0px}
+@property --pl{syntax:'<length>';inherits:false;initial-value:0px}
+@property --pr{syntax:'<length>';inherits:false;initial-value:0px}
+
+/* Everything brand-coloured below is mixed from the tokens in brand.css. */
+:root,[data-theme=dark]{
+  --fx-brand:var(--brand,#3b5bdb);
+  --fx-brand-dark:var(--brand-dark,var(--fx-brand));
+  --fx-accent:var(--brand-accent,var(--fx-brand));
+  --fx-tint:color-mix(in srgb,var(--fx-brand) 10%,transparent);      /* row hover            */
+  --fx-ring:color-mix(in srgb,var(--fx-brand) 35%,transparent);      /* hover ring, ink glow */
+  --fx-glow:color-mix(in srgb,var(--fx-brand-dark) 28%,transparent); /* header shadow        */
+}
+:root{
+  --fx-brand-text:var(--brand-text,var(--fx-brand));
+  --fx-ease:cubic-bezier(.16,1,.3,1);          /* long gentle settle (expo-out) */
+  --fx-spring:cubic-bezier(.34,1.56,.64,1);     /* small overshoot, for hovers/pops */
+  --fx-solid:#fff;
+  --fx-glass:rgba(255,255,255,.62);
+  --fx-glass-hi:rgba(255,255,255,.82);
+  --fx-edge:rgba(255,255,255,.85);
+  --fx-line:rgba(15,23,42,.07);
+  --fx-shd:0 1px 1px rgba(16,24,40,.03),0 6px 20px color-mix(in srgb,var(--fx-brand-dark) 7%,transparent);
+  --fx-shd2:0 18px 44px color-mix(in srgb,var(--fx-brand-dark) 16%,transparent);
+  --fx-blur:blur(18px) saturate(160%);
+  --fx-amb1:color-mix(in srgb,var(--fx-brand) 16%,transparent);
+  --fx-amb2:color-mix(in srgb,var(--fx-accent) 10%,transparent);
+}
+[data-theme=dark]{
+  --fx-brand-text:var(--brand-text,color-mix(in srgb,var(--fx-brand) 45%,#fff));
+  --fx-solid:#1a1d2e;
+  --fx-glass:rgba(26,29,46,.58);
+  --fx-glass-hi:rgba(34,38,58,.74);
+  --fx-edge:rgba(255,255,255,.07);
+  --fx-line:rgba(255,255,255,.07);
+  --fx-shd:0 1px 2px rgba(0,0,0,.25),0 4px 12px rgba(0,0,0,.25);
+  --fx-shd2:0 16px 40px rgba(0,0,0,.5);
+  --fx-blur:blur(18px) saturate(150%);
+  --fx-amb1:color-mix(in srgb,var(--fx-brand) 13%,transparent);
+  --fx-amb2:color-mix(in srgb,var(--fx-accent) 13%,transparent);
+}
+
+/* --- Ambient light (DashMotion.init() adds <div class="dash-amb"><i></i><i></i><i></i></div>) --- */
+/* ambient-body:start (the injector drops this rule for adapters marked no-ambient) */
+body{background-image:radial-gradient(900px 520px at 88% -12%,var(--fx-amb1),transparent 60%),radial-gradient(720px 440px at 8% 112%,var(--fx-amb2),transparent 60%);background-attachment:fixed}
+/* ambient-body:end */
+.dash-amb{position:fixed;inset:-15%;z-index:-1;pointer-events:none;overflow:hidden}
+.dash-amb i{position:absolute;width:48vw;height:48vw;border-radius:50%;filter:blur(100px)}
+.dash-amb i:nth-child(1){background:var(--fx-brand);opacity:.24;left:55%;top:-12%;animation:fx-d1 38s ease-in-out infinite alternate}
+.dash-amb i:nth-child(2){background:var(--fx-accent);opacity:.16;left:-10%;top:50%;animation:fx-d2 46s ease-in-out infinite alternate}
+.dash-amb i:nth-child(3){background:color-mix(in srgb,var(--fx-brand) 50%,#fff);opacity:.20;left:30%;top:35%;animation:fx-d3 54s ease-in-out infinite alternate}
+[data-theme=dark] .dash-amb i:nth-child(1){background:var(--fx-brand-dark);opacity:.30}
+[data-theme=dark] .dash-amb i:nth-child(3){background:var(--fx-brand);opacity:.12}
+@keyframes fx-d1{to{transform:translate(-14vw,12vh) scale(1.15)}}
+@keyframes fx-d2{to{transform:translate(16vw,-10vh) scale(1.1)}}
+@keyframes fx-d3{to{transform:translate(-8vw,-14vh) scale(.9)}}
+
+/* --- Frosted glass surfaces: containers only, never rows or cells --- */
+.cd,.glass,.fbar,.tw{background:var(--fx-glass);-webkit-backdrop-filter:var(--fx-blur);backdrop-filter:var(--fx-blur);
+  border-color:var(--fx-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 1px var(--fx-line),var(--fx-shd)}
+[data-theme=dark] .cd,[data-theme=dark] .glass,[data-theme=dark] .fbar,[data-theme=dark] .tw{box-shadow:0 0 0 1px var(--fx-line),var(--fx-shd)}
+.cd{transition:transform .5s var(--fx-spring),box-shadow .3s,border-color .3s,background .3s}
+.cd.lift:hover,.kc:hover,.cc:hover{transform:translateY(-4px);background:var(--fx-glass-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 1px var(--fx-ring),var(--fx-shd2)}
+.hdr{box-shadow:0 16px 40px var(--fx-glow),inset 0 1px 0 rgba(255,255,255,.22);position:relative;overflow:hidden}
+.hdr:after{content:"";position:absolute;right:-70px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.17),transparent 65%);pointer-events:none}
+.hdr>*{position:relative;z-index:1}
+.tbl-search input,.fbar select,.fbar button:not(:hover),.rev-ctrl select{background-color:rgba(255,255,255,.7);border-color:var(--fx-line)}
+[data-theme=dark] .tbl-search input,[data-theme=dark] .fbar select,[data-theme=dark] .fbar button:not(:hover),[data-theme=dark] .rev-ctrl select{background-color:rgba(26,29,46,.55)}
+tbody tr:hover{background:var(--fx-tint)}
+.kv,.cv,[data-count]{font-variant-numeric:tabular-nums}
+
+/* --- Stretchy highlight: DashMotion.ink(group) puts one of these under any button group --- */
+.dash-ink-host{position:relative;isolation:isolate}
+.dash-ink{position:absolute;left:0;top:0;pointer-events:none;z-index:-1;background:var(--fx-brand);
+  clip-path:inset(var(--pt) var(--pr) var(--pb) var(--pl) round var(--ink-r,8px));filter:drop-shadow(0 4px 10px var(--fx-ring))}
+.dash-ink-host>button,.dash-ink-host>a{background:transparent!important;border-color:transparent!important;transition:color .25s}
+.dash-ink-host>:not(.active):not(.on):not([aria-selected=true]):hover{color:var(--fx-brand-text)}
+.dash-ink-host>.active,.dash-ink-host>.on,.dash-ink-host>[aria-selected=true]{color:#fff!important}
+
+/* --- Progress / gauges fill in --- */
+.pf{transition:width 1s var(--fx-ease)}
+
+/* --- Accessibility + heavy-dashboard mode --- */
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.dash-lite .cd,.dash-lite .glass,.dash-lite .fbar,.dash-lite .tw{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card,var(--panel,var(--fx-solid)))}
+.dash-lite .dash-amb{display:none}
+
+/* page-specific */
+.spacer{flex:1}
+.g3{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:900px){.g3{grid-template-columns:1fr}}
+.g3 .row{display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--txt2);font-size:11px}
+.chart .bar{fill:var(--brand)}
+.chart .goal{stroke:var(--txt2);stroke-dasharray:4 4}
+footer{color:var(--txt2);font-size:.72rem;padding:8px 2px}
+</style>
+</head>
+<body>
+<div class="ctr">
+  <div class="hdr">
+    <div class="hdr-l"><div class="hdr-t">
+      <h1 data-type>Example Outfitters: weekly sales</h1>
+      <p>Fictional retailer, synthetic data, week 12</p>
+    </div></div>
+    <div class="hdr-r">
+      <div class="hdr-s"><div class="v" id="nLoc"></div><div class="l">Locations shown</div></div>
+      <button class="tb" id="theme" type="button">Dark mode</button>
+    </div>
+  </div>
+
+  <div class="fbar" id="filterBar">
+    <label for="fRegion">Region</label><select id="fRegion"></select>
+    <label for="fFormat">Format</label><select id="fFormat"></select>
+    <button id="reset" type="button">Reset</button>
+    <span class="spacer"></span>
+    <span class="rev-ctrl" style="margin:0"><label>View</label>
+      <span class="tog" id="views" data-ink>
+        <button type="button" class="active" data-view="table">Locations</button>
+        <button type="button" data-view="regions">Regions</button>
+        <button type="button" data-view="trend">12-week trend</button>
+      </span></span>
+  </div>
+
+  <div class="stit">Core metrics</div>
+  <div class="c4g" id="core"></div>
+  <div class="stit">KPI tiles</div>
+  <div class="kg" id="kpis"></div>
+  <div id="view"></div>
+  <footer>All locations and figures are randomly generated for this demo.</footer>
+</div>
+
+<script id="data" type="application/json">{"locations":[{"name":"Location 001","region":"North","format":"Outlet","sales":43806,"goal":38000,"orders":762,"orders_goal":633,"units":1176,"units_goal":1235,"visits":4043,"signups":31,"trend":[31821,36945,31587,36104,31956,32194,36000,40586,32571,33705,38313,43806]},{"name":"Location 002","region":"South","format":"Mall","sales":21639,"goal":21000,"orders":376,"orders_goal":350,"units":894,"units_goal":682,"visits":1634,"signups":12,"trend":[19045,18129,17962,19163,22362,18359,20884,21245,19566,20671,17616,21639]},{"name":"Location 003","region":"East","format":"Street","sales":21930,"goal":21000,"orders":366,"orders_goal":350,"units":724,"units_goal":682,"visits":1649,"signups":25,"trend":[19498,18785,18353,22133,17736,19112,20339,19384,20048,21056,17681,21930]},{"name":"Location 004","region":"West","format":"Street","sales":48899,"goal":50000,"orders":739,"orders_goal":833,"units":1210,"units_goal":1625,"visits":3391,"signups":40,"trend":[42164,49371,52836,53275,46102,46253,48450,52953,42031,42404,45049,48899]},{"name":"Location 005","region":"North","format":"Outlet","sales":18920,"goal":22000,"orders":292,"orders_goal":367,"units":608,"units_goal":715,"visits":1150,"signups":18,"trend":[22770,23894,20330,24248,20386,22072,21298,19480,19937,22913,20666,18920]},{"name":"Location 006","region":"South","format":"Mall","sales":42463,"goal":49000,"orders":722,"orders_goal":817,"units":1440,"units_goal":1592,"visits":2845,"signups":52,"trend":[48268,50564,54681,50216,45772,43572,41400,42404,49860,40357,52397,42463]},{"name":"Location 007","region":"East","format":"Street","sales":26874,"goal":29000,"orders":559,"orders_goal":483,"units":1049,"units_goal":942,"visits":2380,"signups":18,"trend":[32072,29787,28265,29153,29663,24250,31606,30566,31388,30721,27194,26874]},{"name":"Location 008","region":"West","format":"Mall","sales":41713,"goal":43000,"orders":700,"orders_goal":717,"units":1302,"units_goal":1398,"visits":3762,"signups":12,"trend":[40944,36678,43009,36581,42572,42182,47501,43177,36167,37943,40113,41713]},{"name":"Location 009","region":"North","format":"Mall","sales":53548,"goal":58000,"orders":950,"orders_goal":967,"units":1736,"units_goal":1885,"visits":4990,"signups":25,"trend":[64840,55668,55979,49054,49338,53522,52167,61982,50369,47962,64107,53548]},{"name":"Location 010","region":"South","format":"Outlet","sales":48928,"goal":51000,"orders":758,"orders_goal":850,"units":1761,"units_goal":1658,"visits":3665,"signups":40,"trend":[55029,52472,45815,47431,44376,53631,49969,53740,46864,45233,54236,48928]},{"name":"Location 011","region":"East","format":"Mall","sales":33180,"goal":30000,"orders":491,"orders_goal":500,"units":1063,"units_goal":975,"visits":2480,"signups":25,"trend":[27800,24861,24851,27115,26933,30833,33209,28625,33033,33492,33195,33180]},{"name":"Location 012","region":"West","format":"Street","sales":35530,"goal":41000,"orders":704,"orders_goal":683,"units":1354,"units_goal":1332,"visits":3549,"signups":31,"trend":[45739,41126,33643,44803,37851,41531,43886,35095,38399,42371,36072,35530]},{"name":"Location 013","region":"North","format":"Outlet","sales":28513,"goal":29000,"orders":451,"orders_goal":483,"units":712,"units_goal":942,"visits":2092,"signups":25,"trend":[30247,24519,25162,32420,24020,28920,27829,29486,29101,28964,27907,28513]},{"name":"Location 014","region":"South","format":"Outlet","sales":35658,"goal":40000,"orders":583,"orders_goal":667,"units":886,"units_goal":1300,"visits":2445,"signups":31,"trend":[41794,34471,44639,35138,43287,33136,35353,38814,41964,36712,39332,35658]},{"name":"Location 015","region":"East","format":"Outlet","sales":22363,"goal":26000,"orders":340,"orders_goal":433,"units":785,"units_goal":845,"visits":1462,"signups":31,"trend":[24601,28478,25233,25468,25403,21466,24753,22748,21351,27554,22664,22363]},{"name":"Location 016","region":"West","format":"Outlet","sales":50127,"goal":48000,"orders":985,"orders_goal":800,"units":1532,"units_goal":1560,"visits":4346,"signups":31,"trend":[46308,50541,52078,40178,42115,39968,40768,45871,39761,52234,40273,50127]},{"name":"Location 017","region":"North","format":"Outlet","sales":39601,"goal":38000,"orders":659,"orders_goal":633,"units":1292,"units_goal":1235,"visits":3215,"signups":31,"trend":[37239,36610,41893,39131,41153,41901,34119,37538,41913,40736,32723,39601]},{"name":"Location 018","region":"South","format":"Street","sales":24237,"goal":25000,"orders":436,"orders_goal":417,"units":917,"units_goal":812,"visits":2337,"signups":40,"trend":[22771,21418,26327,27546,25326,23246,22398,21529,24008,26100,21206,24237]},{"name":"Location 019","region":"East","format":"Outlet","sales":43792,"goal":49000,"orders":684,"orders_goal":817,"units":1164,"units_goal":1592,"visits":3126,"signups":31,"trend":[46116,46373,45422,41535,45560,45148,46922,50516,45830,47786,44523,43792]},{"name":"Location 020","region":"West","format":"Mall","sales":19299,"goal":22000,"orders":276,"orders_goal":367,"units":471,"units_goal":715,"visits":1471,"signups":18,"trend":[18301,23181,19825,18895,20827,24055,23445,19747,19026,24107,21806,19299]},{"name":"Location 021","region":"North","format":"Street","sales":33042,"goal":38000,"orders":669,"orders_goal":633,"units":1418,"units_goal":1235,"visits":2567,"signups":18,"trend":[41857,38393,40299,32115,40921,31919,40996,36333,35026,37465,41724,33042]},{"name":"Location 022","region":"South","format":"Mall","sales":36581,"goal":35000,"orders":746,"orders_goal":583,"units":1595,"units_goal":1138,"visits":2792,"signups":18,"trend":[29229,30819,31976,31903,36675,31745,33951,30568,32344,28891,31330,36581]},{"name":"Location 023","region":"East","format":"Outlet","sales":15229,"goal":18000,"orders":253,"orders_goal":300,"units":602,"units_goal":585,"visits":1136,"signups":25,"trend":[15334,19182,17094,17433,19267,16883,17496,18474,20065,16611,19254,15229]},{"name":"Location 024","region":"West","format":"Mall","sales":51394,"goal":58000,"orders":716,"orders_goal":967,"units":1707,"units_goal":1885,"visits":3950,"signups":40,"trend":[60451,52007,50400,49030,62198,62707,59227,52466,51775,52659,55554,51394]},{"name":"Location 025","region":"North","format":"Street","sales":26006,"goal":28000,"orders":541,"orders_goal":467,"units":989,"units_goal":910,"visits":2022,"signups":31,"trend":[25678,23249,30372,24790,24497,25777,23665,25303,28471,25045,29480,26006]},{"name":"Location 026","region":"South","format":"Mall","sales":21325,"goal":23000,"orders":425,"orders_goal":383,"units":790,"units_goal":748,"visits":1973,"signups":18,"trend":[20959,20466,22901,22511,24039,23397,23800,24926,21548,21110,25655,21325]},{"name":"Location 027","region":"East","format":"Outlet","sales":25212,"goal":27000,"orders":401,"orders_goal":450,"units":654,"units_goal":878,"visits":1541,"signups":40,"trend":[25617,27819,26235,29510,28238,26745,28725,22270,27700,28604,27901,25212]},{"name":"Location 028","region":"West","format":"Street","sales":54037,"goal":59000,"orders":1109,"orders_goal":983,"units":1796,"units_goal":1918,"visits":4164,"signups":25,"trend":[63174,58266,59491,59464,60428,57041,48439,62499,61624,57283,57853,54037]},{"name":"Location 029","region":"North","format":"Mall","sales":43952,"goal":51000,"orders":669,"orders_goal":850,"units":1155,"units_goal":1658,"visits":2612,"signups":12,"trend":[52979,44960,53139,56749,49377,47673,49149,52281,53555,51260,51654,43952]},{"name":"Location 030","region":"South","format":"Outlet","sales":22834,"goal":22000,"orders":408,"orders_goal":367,"units":851,"units_goal":715,"visits":1967,"signups":31,"trend":[18921,21224,21246,24459,18697,19477,21271,22719,19925,21115,23103,22834]},{"name":"Location 031","region":"East","format":"Mall","sales":48005,"goal":53000,"orders":672,"orders_goal":883,"units":1574,"units_goal":1722,"visits":3261,"signups":0,"trend":[56496,58853,50606,47732,46796,58495,46810,52705,45714,51793,58609,48005]},{"name":"Location 032","region":"West","format":"Mall","sales":27017,"goal":26000,"orders":428,"orders_goal":433,"units":750,"units_goal":845,"visits":1759,"signups":12,"trend":[25204,28154,24394,22561,28730,26636,24482,26992,24566,24254,22263,27017]},{"name":"Location 033","region":"North","format":"Mall","sales":32782,"goal":39000,"orders":497,"orders_goal":650,"units":1121,"units_goal":1268,"visits":1878,"signups":12,"trend":[40322,42528,35371,36335,36577,43666,38873,36200,36988,35199,32545,32782]},{"name":"Location 034","region":"South","format":"Mall","sales":20569,"goal":24000,"orders":322,"orders_goal":400,"units":667,"units_goal":780,"visits":1591,"signups":18,"trend":[22821,21952,25247,25333,22760,19889,25164,22560,25985,23670,21145,20569]},{"name":"Location 035","region":"East","format":"Mall","sales":19696,"goal":23000,"orders":300,"orders_goal":383,"units":572,"units_goal":748,"visits":1260,"signups":18,"trend":[22210,25152,22656,20038,21723,20804,20625,23957,23364,21663,20507,19696]},{"name":"Location 036","region":"West","format":"Mall","sales":49148,"goal":48000,"orders":855,"orders_goal":800,"units":1411,"units_goal":1560,"visits":4578,"signups":31,"trend":[52406,46518,42528,52410,53709,45839,41370,42131,40666,44284,40672,49148]},{"name":"Location 037","region":"North","format":"Mall","sales":31731,"goal":33000,"orders":471,"orders_goal":550,"units":792,"units_goal":1072,"visits":1903,"signups":25,"trend":[30850,34444,29139,29735,34506,31992,32745,30625,33859,32299,34884,31731]},{"name":"Location 038","region":"South","format":"Outlet","sales":26987,"goal":31000,"orders":388,"orders_goal":517,"units":716,"units_goal":1007,"visits":1763,"signups":18,"trend":[33313,33538,25623,25720,32018,33750,29821,30881,25422,29061,34039,26987]},{"name":"Location 039","region":"East","format":"Mall","sales":57237,"goal":51000,"orders":802,"orders_goal":850,"units":1382,"units_goal":1658,"visits":4007,"signups":12,"trend":[49812,52256,56225,52863,51724,53521,48817,50258,42425,53789,45378,57237]},{"name":"Location 040","region":"West","format":"Street","sales":21060,"goal":20000,"orders":381,"orders_goal":333,"units":615,"units_goal":650,"visits":1674,"signups":25,"trend":[20591,17073,16822,19547,19897,18728,17741,20006,16463,18209,19164,21060]},{"name":"Location 041","region":"North","format":"Mall","sales":40003,"goal":38000,"orders":578,"orders_goal":633,"units":1114,"units_goal":1235,"visits":2521,"signups":0,"trend":[42111,39193,34664,31408,36841,38849,35948,34093,38768,41707,33745,40003]},{"name":"Location 042","region":"South","format":"Street","sales":21392,"goal":20000,"orders":328,"orders_goal":333,"units":599,"units_goal":650,"visits":1658,"signups":52,"trend":[18153,21471,16805,19374,17602,20995,17564,19191,17990,21736,17054,21392]},{"name":"Location 043","region":"East","format":"Street","sales":57205,"goal":57000,"orders":1090,"orders_goal":950,"units":1854,"units_goal":1852,"visits":4161,"signups":0,"trend":[62964,49243,53468,50381,63397,49167,47626,47768,53466,62099,61849,57205]},{"name":"Location 044","region":"West","format":"Mall","sales":29230,"goal":25000,"orders":415,"orders_goal":417,"units":745,"units_goal":812,"visits":1738,"signups":31,"trend":[26097,20739,25483,23340,23304,22988,21769,20522,22599,23136,27666,29230]},{"name":"Location 045","region":"North","format":"Street","sales":25629,"goal":25000,"orders":387,"orders_goal":417,"units":713,"units_goal":812,"visits":1524,"signups":25,"trend":[21158,25789,21968,24561,23848,22925,26030,24059,25237,22360,25191,25629]},{"name":"Location 046","region":"South","format":"Mall","sales":36697,"goal":43000,"orders":751,"orders_goal":717,"units":1169,"units_goal":1398,"visits":3697,"signups":40,"trend":[36071,43072,39942,39581,47564,35822,44889,44156,47183,39097,44568,36697]},{"name":"Location 047","region":"East","format":"Mall","sales":63976,"goal":56000,"orders":1012,"orders_goal":933,"units":2377,"units_goal":1820,"visits":3979,"signups":0,"trend":[53903,61994,61946,52413,50138,53143,54210,61512,48993,59403,58327,63976]},{"name":"Location 048","region":"West","format":"Street","sales":28091,"goal":27000,"orders":503,"orders_goal":450,"units":899,"units_goal":878,"visits":2008,"signups":31,"trend":[22780,23738,28238,24143,22664,22414,26616,24779,30080,29296,30141,28091]}],"weeks":["Wk 1","Wk 2","Wk 3","Wk 4","Wk 5","Wk 6","Wk 7","Wk 8","Wk 9","Wk 10","Wk 11","Wk 12"],"conversion_goal":0.22}</script>
+<script>
+/* ============================================================================
+   Single-file dashboard kit: motion
+   Paste into a script tag at the end of the page body, then call DashMotion.init().
+   Plain JS, no libraries, works from file://. Respects prefers-reduced-motion
+   and html.dash-lite.
+
+   DashMotion.init(opts)          ambient light, entrance stagger, count-ups, typed
+                                  titles, stretchy ink under every [data-ink] group
+   DashMotion.swap(el, html, dir) blur-through content change (tabs / views / pages)
+   DashMotion.enter(root)         staggered blur-in of the blocks inside root
+   DashMotion.countUp(root)       animate every [data-count="1234"] from 0
+   DashMotion.bars(root)          fill every .pf[data-w="83"] from 0
+   DashMotion.typeIn(el, text)    type a title in
+   DashMotion.ink(group)          stretchy highlight that follows the .active/.on child
+   DashMotion.punch(root,{selector}) big-page entrance after load (adapter @punch; see 6.)
+   ============================================================================ */
+(function(){
+"use strict";
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const lite=()=>document.documentElement.classList.contains("dash-lite");
+const EASE="cubic-bezier(.16,1,.3,1)",SPRING="cubic-bezier(.34,1.56,.64,1)";
+const LEAD="cubic-bezier(.22,.9,.3,1)",TRAIL="cubic-bezier(.6,0,.2,1)";
+/* Blocks that arrive one after another. Containers only — never table rows. */
+const BLOCKS=".hdr,.fbar,.stit,.c4g>.cd,.kg>.cd,.cd,.glass,.tw,.tbl-search";
+
+/* 1. Staggered blur-in: top to bottom, 42ms apart, capped so long pages don't drag. */
+function enter(root,opts){
+  root=root||document;opts=opts||{};
+  if(RM)return;
+  const seen=new Set(),list=[];
+  root.querySelectorAll(opts.selector||BLOCKS).forEach(el=>{
+    if(seen.has(el))return;
+    for(let p=el.parentElement;p&&p!==root;p=p.parentElement)if(seen.has(p))return; /* parent already animates */
+    seen.add(el);list.push(el);
+  });
+  const blur=!lite(),big=!!opts.big;
+  list.forEach((el,i)=>{
+    const d=(opts.delay||0)+Math.min(i,big?14:16)*(big?60:42);el._dashD=d;
+    if(el.getBoundingClientRect().top>innerHeight*1.5)return;   /* off-screen: just show it */
+    const b=blur&&!(big&&el.classList.contains("dash-heavy"));          /* big pages: no blur on giant table panels */
+    el.animate([{opacity:0,transform:big?"translateY(28px) scale(.985)":"translateY(16px)",filter:b?"blur(10px)":"blur(0px)"},{opacity:1,transform:"none",filter:"blur(0px)"}],
+      {duration:big?700:blur?680:460,delay:d,easing:EASE,fill:"backwards"});
+  });
+}
+
+/* 2. Count-ups: <span data-count="602">602</span> — final value stays in the markup. */
+function countUp(root,animate){
+  (root||document).querySelectorAll("[data-count]").forEach(el=>{
+    const to=parseFloat(el.dataset.count)||0,dec=+(el.dataset.dec||0),pre=el.dataset.prefix||"",suf=el.dataset.suffix||"";
+    const fmt=n=>pre+n.toLocaleString(undefined,{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;
+    if(RM||animate===false||!to){el.textContent=fmt(to);return}
+    const blk=el.closest(".cd,.hdr,.glass"),t0=performance.now()+((blk&&blk._dashD)||0)+140,dur=1200;
+    let last=el.textContent=fmt(0);
+    const tick=t=>{
+      if(el.textContent!==last)return;                                          /* the page wrote a new value: stop */
+      const p=Math.min(1,Math.max(0,(t-t0)/dur)),e=p>=1?1:1-Math.pow(2,-10*p);last=el.textContent=fmt(to*e);if(p<1)requestAnimationFrame(tick)};
+    requestAnimationFrame(tick);
+  });
+}
+
+/* 3. Typed titles: <h1 data-type>Title</h1> types itself in. */
+/* Only bare data-type on a heading or plain text element: pages use data-type="X" as a data attribute
+   (e.g. on tbody filter groups), and typing those would wipe their rows. */
+const TYPE_SEL=":is(h1,h2,h3,h4,h5,h6,p,span,b,strong)[data-type=\"\"]";
+function typeIn(el,text,delay){
+  if(!el)return;text=text==null?el.textContent:text;
+  if(RM){el.textContent=text;return}
+  const n=text.length,d=Math.min(520,90+n*24),t0=performance.now()+(delay||0);
+  el.setAttribute("aria-label",text);el.textContent="\u200b";
+  const tick=t=>{const p=Math.min(1,Math.max(0,(t-t0)/d)),k=Math.round(n*(1-Math.pow(1-p,2)));el.textContent=text.slice(0,k)||"\u200b";if(p<1)requestAnimationFrame(tick)};
+  requestAnimationFrame(tick);
+}
+
+/* 4. Blur-through change: old content blurs out (170ms), new content blurs in, staggered. */
+/* The sequence number is per element, so swapping two containers at once never drops one of them. */
+function swap(el,html,dir,after){
+  dir=dir||0;const seq=el._dashSeq=(el._dashSeq||0)+1;
+  const commit=out=>{
+    if(seq!==el._dashSeq)return;
+    if(typeof html==="function")html(el);else el.innerHTML=html;
+    enter(el);countUp(el);bars(el);
+    el.querySelectorAll(TYPE_SEL).forEach(t=>typeIn(t));
+    if(after)after(el);
+    if(out)out.cancel();
+  };
+  el.getAnimations().forEach(a=>a.cancel());
+  if(RM||!el.firstElementChild){commit();return}
+  const out=el.animate([{opacity:1,filter:"blur(0px)",transform:"none"},{opacity:0,filter:lite()?"blur(0px)":"blur(12px)",transform:`translateX(${-dir*14}px) scale(.99)`}],
+    {duration:170,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"});
+  out.onfinish=()=>commit(out);
+}
+
+/* Fill-in progress bars: <div class="pf pg" style="width:83%" data-w="83">. The inline width is what
+   shows if script never runs or motion is reduced. */
+function bars(root){
+  if(RM)return;
+  (root||document).querySelectorAll(".pf[data-w]").forEach(p=>{p.style.width="0";setTimeout(()=>p.style.width=p.dataset.w+"%",280)});
+}
+
+/* 5. Stretchy highlight: a full-size layer cut with clip-path; the edge facing the move
+      travels in .36s, the trailing edge in .66s, so it stretches, then catches up. */
+function stretch(ink,host,target,instant){
+  const vertical=host.scrollHeight>host.clientHeight+4||getComputedStyle(host).flexDirection==="column";
+  ink.style.width=host.scrollWidth+"px";ink.style.height=host.scrollHeight+"px";
+  const W=host.scrollWidth,H=host.scrollHeight;
+  const v={"--pt":target.offsetTop,"--pb":H-target.offsetTop-target.offsetHeight,"--pl":target.offsetLeft,"--pr":W-target.offsetLeft-target.offsetWidth};
+  const prev=ink._dashPrev;
+  if(instant||RM||!prev){ink.style.transition="none";for(const k in v)ink.style.setProperty(k,v[k]+"px");void ink.offsetWidth;ink.style.transition=""}
+  else{
+    const fwd=vertical?v["--pt"]>=prev["--pt"]:v["--pl"]>=prev["--pl"];
+    const [a,b]=vertical?["--pt","--pb"]:["--pl","--pr"],[c,d]=vertical?["--pl","--pr"]:["--pt","--pb"];
+    const lead=fwd?b:a,trail=fwd?a:b;
+    ink.style.transition=`${lead} .36s ${LEAD}, ${trail} .66s ${TRAIL}, ${c} .36s ${LEAD}, ${d} .36s ${LEAD}`;
+    for(const k in v)ink.style.setProperty(k,v[k]+"px");
+  }
+  ink._dashPrev=v;
+}
+function ink(host){
+  if(!host||host._dashInk)return;
+  host.classList.add("dash-ink-host");
+  const el=document.createElement("span");el.className="dash-ink";el.setAttribute("aria-hidden","true");
+  const r=getComputedStyle(host.querySelector("button,a")||host).borderRadius;if(r&&r!=="0px")el.style.setProperty("--ink-r",r.split(" ")[0]);
+  host.prepend(el);host._dashInk=el;
+  const active=()=>host.querySelector(":scope>.active,:scope>.on,:scope>[aria-selected=true]");
+  const move=instant=>{const t=active();el.style.opacity=t?1:0;if(t)stretch(el,host,t,instant)};
+  move(true);
+  new MutationObserver(()=>move(false)).observe(host,{subtree:true,attributes:true,attributeFilter:["class","aria-selected"]});
+  addEventListener("resize",()=>move(true));
+}
+
+/* 6. Big-page entrance (opt-in; the skin's @punch). On multi-MB pages the normal entrance plays out
+      while the page is still loading, so nobody sees it. The skin's CSS keeps the blocks (until html.dash-ready)
+      hidden; once the page has loaded and painted, they slide in, the big numbers on screen count up
+      (ending on their exact original text), and small cards get a hover lift. */
+const NUM=/^(\s*[^\d\s-]{0,2}\s*)(-?\d{1,3}(?:,\d{3})+|-?\d+)(\.\d+)?(\s*(?:%|[KMB]|pts?|x)?\s*)$/;
+function bigNums(list){
+  const out=[];
+  for(const blk of list){
+    if(blk.getBoundingClientRect().top>innerHeight*1.2)continue;
+    const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let n,c=0;
+    while((n=w.nextNode())&&c++<400){
+      const el=n.parentElement;if(!el||el.childElementCount||out.includes(el))continue;
+      const m=NUM.exec(el.textContent);if(!m)continue;
+      const v=+m[2].replace(/,/g,"");if(!m[3]&&!m[2].includes(",")&&v>=1990&&v<=2100)continue;   /* years */
+      if(parseFloat(getComputedStyle(el).fontSize)<20)continue;
+      const r=el.getBoundingClientRect();if(!r.width||r.top>innerHeight)continue;
+      out.push(el);if(out.length>=24)return out;
+    }
+  }
+  return out;
+}
+function tickNum(el,delay){
+  const orig=el.textContent,m=NUM.exec(orig);if(!m)return;
+  const pre=m[1],int=m[2],dec=m[3]||"",suf=m[4],commas=int.includes(","),dp=dec?dec.length-1:0;
+  const to=parseFloat(int.replace(/,/g,"")+dec);if(!isFinite(to)||!to)return;
+  const fmt=v=>{let[a,b]=Math.abs(v).toFixed(dp).split(".");if(commas)a=a.replace(/\B(?=(\d{3})+(?!\d))/g,",");return pre+(v<0?"-":"")+a+(b?"."+b:"")+suf};
+  const fv=el.style.fontVariantNumeric;el.style.fontVariantNumeric="tabular-nums";
+  let last=el.textContent=fmt(0);const t0=performance.now()+delay,dur=1100;
+  const tick=t=>{
+    if(el.textContent!==last){el.style.fontVariantNumeric=fv;return}            /* the page changed it: stop */
+    const p=Math.min(1,Math.max(0,(t-t0)/dur));
+    if(p>=1){el.textContent=orig;el.style.fontVariantNumeric=fv;return}         /* exact original text */
+    last=el.textContent=fmt(to*(1-Math.pow(2,-10*p)));requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+/* frosted glass on small cards whose surface is a plain neutral colour (white/grey/dark slate);
+   coloured status tiles are left alone. Re-read on theme change so dark mode gets its own tint. */
+/* A pinned (sticky/fixed) bar is either frosted or solid, never see-through without blur: rows scroll under it
+   and would show through crisp, which makes the filters unreadable. So any pinned bar that has no live blur and
+   an alpha below 1 is painted in its OWN colour at 100%. Runs after glassy(), and again when the theme changes. */
+function solidBars(els){
+  if(!els||!els.length)return;
+  const apply=()=>els.forEach(el=>{
+    if(el._dashS){el.style.removeProperty("background-color");el._dashS=0}
+    const cs=getComputedStyle(el),bf=cs.backdropFilter||cs.webkitBackdropFilter||"none";
+    if(bf!=="none")return;                                            /* live blur: frosted by design */
+    const m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(cs.backgroundColor);
+    if(!m||m[4]==null)return;const a=+m[4];if(a<=0||a>=1)return;
+    el.style.setProperty("background-color",`rgb(${m[1]},${m[2]},${m[3]})`,"important");el._dashS=1});
+  apply();
+  let q=0;const mo=new MutationObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(apply)});
+  mo.observe(document.documentElement,{attributes:true,attributeFilter:["class","data-theme"]});
+  if(document.body)mo.observe(document.body,{attributes:true,attributeFilter:["class","data-theme"]});
+}
+function glassy(els,dense){
+  const apply=()=>els.forEach(el=>{
+    if(el._dashG){el.style.removeProperty("background-color");el.style.removeProperty("background-image");el.classList.remove("dash-glassy");el._dashG=0}
+    else if(el.style.backgroundColor||el.style.backgroundImage||el.style.background)return;   /* the page sets its own inline: leave it */
+    const cs=getComputedStyle(el),RX=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/g,img=cs.backgroundImage;
+    if(img.includes("url("))return;
+    /* blur cost scales with blurred AREA: on dense pages, full-width panels and sticky/fixed bars keep their
+       own surface. Cards get the glass. */
+    if(dense&&(el.getBoundingClientRect().width>innerWidth*.6||cs.position==="sticky"||cs.position==="fixed"))return;
+    const neutral=(r,g,b)=>Math.max(r,g,b)-Math.min(r,g,b)<=18,alpha=(r,g,b)=>(r+g+b)/3>128?.58:.52;
+    const m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(cs.backgroundColor);
+    let done=false;
+    if(m&&(m[4]==null||+m[4]>=.5)){                                   /* flat surface colour */
+      const r=+m[1],g=+m[2],b=+m[3];if(!neutral(r,g,b))return;          /* coloured tile: leave it */
+      el.style.setProperty("background-color",`rgba(${r},${g},${b},${alpha(r,g,b)})`,"important");done=true;
+    }
+    if(img!=="none"&&/gradient/.test(img)){                             /* surface drawn as a gradient (sheens) */
+      let ok=true,solid=false;
+      const out=img.replace(RX,(s,r,g,b,a)=>{r=+r;g=+g;b=+b;a=a==null?1:+a;if(a>=.5){solid=true;if(!neutral(r,g,b))ok=false;return `rgba(${r},${g},${b},${Math.min(a,alpha(r,g,b))})`}return s});
+      if(!ok){if(done)el.style.removeProperty("background-color");return}
+      if(solid){el.style.setProperty("background-image",out,"important");done=true}
+    }
+    if(!done)return;
+    el.classList.add("dash-glassy");el._dashG=1;
+  });
+  apply();
+  let q=0;const re=()=>{cancelAnimationFrame(q);q=requestAnimationFrame(apply)};
+  const mo=new MutationObserver(re);mo.observe(document.documentElement,{attributes:true,attributeFilter:["class","data-theme"]});
+  if(document.body)mo.observe(document.body,{attributes:true,attributeFilter:["class","data-theme"]});
+}
+/* tab / view switches: when one of these panels becomes visible (class, hidden or style change),
+   its children slide and blur in top to bottom instead of just appearing. Rows are never animated. */
+function views(sel){
+  document.querySelectorAll(sel).forEach(v=>{
+    let shown=!!v.offsetParent,q=0;
+    new MutationObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(()=>{
+      const now=!!v.offsetParent;
+      if(now&&!shown&&!RM)enter(v,{selector:":scope > *",big:true});
+      shown=now;
+    })}).observe(v,{attributes:true,attributeFilter:["class","hidden","style"]});
+  });
+}
+function punch(root,opts){
+  opts=opts||{};const H=document.documentElement,sel=opts.selector||BLOCKS;
+  const go=()=>{
+    const r=(typeof root==="string"?document.querySelector(root):root)||document.body;
+    const timedOut=performance.now()>8800;                        /* the 9 s CSS safety reveal already showed them */
+    H.classList.add("dash-ready");
+    const list=[...r.querySelectorAll(sel)];
+    /* giant panels (big tables) keep the look but skip the frosted blur and hover lift: those are what make a very large page stutter */
+    list.forEach(el=>{if(el.getElementsByTagName("*").length>2500)el.classList.add("dash-heavy")});
+    document.querySelectorAll("table").forEach(tb=>{if(tb.rows.length<150)return;
+      for(let p=tb.parentElement;p&&p!==document.body;p=p.parentElement){const f=getComputedStyle(p);if(f.backdropFilter!=="none"||f.webkitBackdropFilter&&f.webkitBackdropFilter!=="none")p.classList.add("dash-heavy")}});
+    /* dense pages: live backdrop blur on full-width panels and sticky/fixed bars makes scrolling stutter,
+       so there they keep their glass tint without the blur (.dash-flat).
+       Cards and KPI tiles keep full blur, and the entrance blur still plays. Small pages keep blur everywhere. */
+    const dense=document.getElementsByTagName("*").length>4000||list.length>30;
+    const bars=[];
+    r.querySelectorAll(sel+",.cd,.tw,.fbar,.glass").forEach(el=>{const cs=getComputedStyle(el),pin=cs.position==="sticky"||cs.position==="fixed";
+      if(dense&&(el.getBoundingClientRect().width>innerWidth*.6||pin))el.classList.add("dash-flat");
+      if(pin)bars.push(el)});
+    window.__dashPunch={at:Math.round(performance.now()),blocks:list.length,timedOut,dense};   /* for checks: when the entrance began */
+    glassy(list.filter(el=>!el.classList.contains("dash-heavy")&&el.getElementsByTagName("*").length<1500),dense);   /* glass is not motion */
+    solidBars(bars);   /* after glassy: reads the tint glassy just set; its theme observer runs after glassy's too */
+    if(RM)return;
+    if(!timedOut)enter(r,{selector:sel,big:true});
+    list.forEach(el=>{const cs=getComputedStyle(el);
+      if(el.getElementsByTagName("*").length<300&&cs.position!=="sticky"&&cs.position!=="fixed"&&el.getBoundingClientRect().width<innerWidth*.6)el.classList.add("dash-lift")});
+    if(!timedOut)bigNums(list).forEach(el=>{const b=list.find(x=>x.contains(el));tickNum(el,((b&&b._dashD)||0)+180)});
+    if(opts.views)views(opts.views);
+  };
+  const later=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>"requestIdleCallback" in window?requestIdleCallback(go,{timeout:400}):setTimeout(go,60)));
+  if(document.readyState==="complete")later();else addEventListener("load",later,{once:true});
+}
+
+/* init: ambient light + first-load entrance + count-ups + typed titles + inks */
+function init(opts){
+  opts=opts||{};
+  if(!document.querySelector(".dash-amb")&&!lite()){const a=document.createElement("div");a.className="dash-amb";a.setAttribute("aria-hidden","true");a.innerHTML="<i></i><i></i><i></i>";document.body.prepend(a)}
+  document.querySelectorAll(opts.inks||"[data-ink],.rev-ctrl .tog").forEach(ink);
+  if(opts.enter!==false)enter(document.querySelector(opts.root||".ctr")||document.body);
+  countUp(document,opts.enter!==false);
+  document.querySelectorAll(TYPE_SEL).forEach(t=>typeIn(t,null,120));
+  bars(document);
+}
+
+window.DashMotion={init,enter,countUp,bars,typeIn,swap,ink,stretch,punch,EASE,SPRING};
+})();
+
+</script>
+<script>
+"use strict";
+/* Status bands: share of goal. Change them here. */
+const BANDS={good:1.0,near:.95};
+const DATA=JSON.parse(document.getElementById("data").textContent);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=n=>Math.round(n).toLocaleString("en-US"),money=n=>"$"+num(n),pct=v=>(v*100).toFixed(1)+"%";
+const band=v=>v>=BANDS.good?"g":v>=BANDS.near?"a":"r";
+const pill=v=>`<span class="p${band(v)}2">${pct(v)}</span>`;
+const bar=v=>{const w=Math.min(100,v*100).toFixed(1);return `<div class="pb"><div class="pf p${band(v)}" style="width:${w}%" data-w="${w}"></div></div>`};
+const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0);
+const state={region:"",format:"",q:"",sort:"sales",desc:true,view:"table"};
+
+const rowsNow=()=>DATA.locations.filter(r=>(!state.region||r.region===state.region)&&(!state.format||r.format===state.format));
+
+function tiles(){
+  const R=rowsNow(),s=sum(R,"sales"),g=sum(R,"goal"),o=sum(R,"orders"),u=sum(R,"units"),v=sum(R,"visits"),t=sum(R,"signups");
+  $("nLoc").textContent=R.length;
+  const core=[["Sales",s,"$","",0,s/g,"Goal "+money(g)],
+    ["Orders",o,"","",0,o/sum(R,"orders_goal"),"Goal "+num(sum(R,"orders_goal"))],
+    ["Units",u,"","",0,u/sum(R,"units_goal"),"Goal "+num(sum(R,"units_goal"))],
+    ["Conversion",o/v*100,"","%",1,o/v/DATA.conversion_goal,"Goal "+pct(DATA.conversion_goal)]];
+  $("core").innerHTML=core.map(([l,val,pre,suf,dec,att,goal])=>`<div class="cd cc"><div class="cl">${l}</div>
+    <div class="cv" data-count="${val}" data-prefix="${pre}" data-suffix="${suf}" data-dec="${dec}">${pre}${val.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec})}${suf}</div>
+    <div class="cg">${goal}</div>${bar(att)}<div class="cd2">${pill(att)} of goal</div></div>`).join("");
+  const at=R.filter(r=>r.sales>=r.goal*BANDS.good).length,cl=R.filter(r=>band(r.sales/r.goal)==="a").length;
+  const k=[["Avg order",money(s/o),"sales / orders",1],["Units per order",(u/o).toFixed(2),"units / orders",1],
+    ["Visits",num(v),"all doors",2],["Per location",money(s/R.length),"avg sales",2],
+    ["Sign-up rate",pct(t/o),"of orders",3],["Sign-ups",num(t),"loyalty",3],
+    ["At goal",at,"locations",4],["Behind",R.length-at-cl,"locations",4]];
+  $("kpis").innerHTML=k.map(([l,x,sub,c])=>`<div class="cd kc kg${c}"><div class="kl">${l}</div><div class="kv">${x}</div><div class="ks">${sub}</div></div>`).join("");
+}
+
+const COLS=[["name","Location","nc"],["region","Region",""],["format","Format",""],["sales","Sales","ar"],["goal","Goal","ar"],["att","% of goal",""],["orders","Orders","ar"],["units","Units","ar"],["signups","Sign-ups","ar"]];
+function tableRows(){
+  const q=state.q.toLowerCase(),k=state.sort,f=state.desc?-1:1;
+  return rowsNow().map(r=>({...r,att:r.sales/r.goal})).filter(r=>!q||(r.name+" "+r.region+" "+r.format).toLowerCase().includes(q))
+    .sort((a,b)=>f*(typeof a[k]==="string"?a[k].localeCompare(b[k]):a[k]-b[k]));
+}
+function drawTable(){            /* instant on purpose: no animation on sort, search or filter */
+  const R=tableRows(),s=sum(R,"sales"),g=sum(R,"goal");
+  $("tb").innerHTML=R.map(r=>`<tr><td class="nc">${esc(r.name)}</td><td>${esc(r.region)}</td><td>${esc(r.format)}</td><td class="ar">${money(r.sales)}</td><td class="ar">${money(r.goal)}</td><td>${pill(r.att)}</td><td class="ar">${num(r.orders)}</td><td class="ar">${num(r.units)}</td><td class="ar">${r.signups?num(r.signups):'<span class="z-flag">0</span>'}</td></tr>`).join("")
+    +(R.length?`<tr class="tr-tot"><td class="nc">Total</td><td></td><td></td><td class="ar">${money(s)}</td><td class="ar">${money(g)}</td><td>${pill(s/g)}</td><td class="ar">${num(sum(R,"orders"))}</td><td class="ar">${num(sum(R,"units"))}</td><td class="ar">${num(sum(R,"signups"))}</td></tr>`:`<tr><td colspan="${COLS.length}">No locations match.</td></tr>`);
+  $("cnt").textContent=R.length+" of "+rowsNow().length;
+  document.querySelectorAll("#tbl th").forEach(h=>{const on=h.dataset.k===state.sort;h.setAttribute("aria-sort",on?(state.desc?"descending":"ascending"):"none");h.querySelector("i").textContent=on?(state.desc?" \u25BC":" \u25B2"):""});
+}
+const VIEWS={
+  table(){return `<div class="stit">Locations</div><div class="tbl-search"><input id="q" placeholder="Search name, region or format" aria-label="Search locations" value="${esc(state.q)}"><span class="ts-count" id="cnt"></span></div>
+    <div class="cd tw"><table id="tbl"><thead><tr>${COLS.map(c=>`<th tabindex="0" data-k="${c[0]}">${c[1]}<i style="font-style:normal"></i></th>`).join("")}</tr></thead><tbody id="tb"></tbody></table></div>`},
+  regions(){const R=rowsNow();return `<div class="stit">Regions</div><div class="g3">`+[...new Set(R.map(r=>r.region))].sort().map(n=>{const x=R.filter(r=>r.region===n),a=sum(x,"sales")/sum(x,"goal");
+    return `<div class="cd lift"><h3>${esc(n)}</h3><div class="row"><span>${x.length} locations, ${money(sum(x,"sales"))}</span>${pill(a)}</div>${bar(a)}</div>`}).join("")+`</div>`},
+  trend(){const R=rowsNow(),w=DATA.weeks.map((_,i)=>R.reduce((a,r)=>a+r.trend[i],0)),g=sum(R,"goal"),m=Math.max(...w,g)*1.1,W=960,H=260,b=W/w.length;
+    return `<div class="stit">Sales by week</div><div class="cd"><svg class="chart" viewBox="0 0 ${W} ${H+24}" role="img" aria-label="Weekly sales, last 12 weeks, with the weekly goal as a dashed line">${w.map((v,i)=>`<rect class="bar" x="${i*b+10}" y="${H-v/m*H}" width="${b-20}" height="${v/m*H}" rx="4"><title>${esc(DATA.weeks[i])}: ${money(v)}</title></rect><text x="${i*b+b/2}" y="${H+16}" text-anchor="middle">${esc(DATA.weeks[i])}</text>`).join("")}<line class="goal" x1="0" x2="${W}" y1="${H-g/m*H}" y2="${H-g/m*H}"/><text x="${W-4}" y="${H-g/m*H-6}" text-anchor="end">Goal ${money(g)}</text></svg></div>`}
+};
+/* call after any view markup lands: fills the table and hooks its controls */
+function wire(){
+  if(state.view!=="table")return;
+  drawTable();
+  $("q").addEventListener("input",e=>{state.q=e.target.value;drawTable()});
+  document.querySelectorAll("#tbl th").forEach(h=>{
+    const go=()=>{const k=h.dataset.k;if(state.sort===k)state.desc=!state.desc;else{state.sort=k;state.desc=!["name","region","format"].includes(k)}drawTable()};
+    h.addEventListener("click",go);h.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});
+  });
+}
+/* filters re-render instantly; only a view change goes through swap() */
+function refresh(){tiles();$("view").innerHTML=VIEWS[state.view]();wire()}
+
+const opts=(id,k,all)=>{$(id).innerHTML=`<option value="">${all}</option>`+[...new Set(DATA.locations.map(r=>r[k]))].sort().map(v=>`<option>${esc(v)}</option>`).join("")};
+opts("fRegion","region","All regions");opts("fFormat","format","All formats");
+$("fRegion").onchange=e=>{state.region=e.target.value;refresh()};
+$("fFormat").onchange=e=>{state.format=e.target.value;refresh()};
+$("reset").onclick=()=>{state.region=state.format=state.q="";$("fRegion").value=$("fFormat").value="";refresh()};
+$("theme").onclick=()=>{const h=document.documentElement,d=h.getAttribute("data-theme")!=="dark";if(d)h.setAttribute("data-theme","dark");else h.removeAttribute("data-theme");$("theme").textContent=d?"Light mode":"Dark mode"};
+$("views").onclick=e=>{
+  const b=e.target.closest("button");if(!b||b.dataset.view===state.view)return;
+  const all=[...$("views").querySelectorAll("button")],dir=all.indexOf(b)>all.findIndex(x=>x.dataset.view===state.view)?1:-1;
+  all.forEach(x=>x.classList.toggle("active",x===b));state.view=b.dataset.view;
+  DashMotion.swap($("view"),VIEWS[state.view](),dir,wire);
+};
+refresh();
+DashMotion.init();
+</script>
+</body>
+</html>

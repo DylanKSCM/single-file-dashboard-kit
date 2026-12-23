@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekly stock report (plain)</title>
+<style>
+/* A deliberately plain page with its own class names and a class-based dark mode.
+   It knows nothing about the kit. All figures are made up. */
+body{font-family:Arial,sans-serif;margin:0;background:#f2f2f2;color:#222}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.topbar{background:#ddd;padding:14px 18px;margin-bottom:12px}
+.topbar h1{font-size:20px;margin:0}.topbar p{margin:4px 0 0;font-size:13px}
+.toolbar{background:#fff;border:1px solid #ccc;padding:10px 14px;margin-bottom:12px}
+.toolbar button{padding:5px 12px;margin-right:6px}
+.toolbar button.on{font-weight:bold;text-decoration:underline}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+.tile{background:#fff;border:1px solid #ccc;padding:14px}
+.tile b{display:block;font-size:26px}.tile span{font-size:12px}
+.panel{background:#fff;border:1px solid #ccc;padding:14px;margin-bottom:12px}
+.panel h2{font-size:16px;margin:0 0 10px}
+.tab[hidden]{display:none}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid #ccc;padding:6px;text-align:left}th{background:#eee}
+body.dark{background:#15171c;color:#e6e6e6}
+.dark .topbar,.dark .toolbar,.dark .tile,.dark .panel{background:#22252d;border-color:#444}
+.dark th{background:#333}
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar"><h1>Weekly stock report</h1><p>Example Outfitters, made-up data</p></div>
+  <div class="toolbar">
+    <button class="on" onclick="show('levels',this)">Stock levels</button><button onclick="show('orders',this)">Open orders</button>
+    <button onclick="document.body.classList.toggle('dark')">Dark</button>
+  </div>
+  <div class="tiles">
+    <div class="tile"><b>4,820</b><span>Units on hand</span></div>
+    <div class="tile"><b>31</b><span>Items below minimum</span></div>
+    <div class="tile"><b>96.4%</b><span>In-stock rate</span></div>
+    <div class="tile"><b>12</b><span>Open orders</span></div>
+  </div>
+  <div class="tab" id="levels"><div class="panel"><h2>Stock levels</h2>
+    <table><tr><th>Item</th><th>On hand</th><th>Minimum</th></tr>
+    <tr><td>Item A</td><td>420</td><td>300</td></tr><tr><td>Item B</td><td>85</td><td>120</td></tr>
+    <tr><td>Item C</td><td>1,240</td><td>900</td></tr><tr><td>Item D</td><td>60</td><td>60</td></tr></table></div></div>
+  <div class="tab" id="orders" hidden><div class="panel"><h2>Open orders</h2>
+    <table><tr><th>Order</th><th>Item</th><th>Units</th></tr>
+    <tr><td>Example 1</td><td>Item B</td><td>150</td></tr><tr><td>Example 2</td><td>Item D</td><td>80</td></tr></table></div></div>
+</main>
+<script>
+function show(id,b){
+  document.querySelectorAll(".tab").forEach(function(t){t.hidden=t.id!==id});
+  document.querySelectorAll(".toolbar button").forEach(function(x){x.classList.toggle("on",x===b)});
+}
+</script>
+</body>
+</html>

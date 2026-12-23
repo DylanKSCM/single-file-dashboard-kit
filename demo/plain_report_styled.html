@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekly stock report (plain)</title>
+<style>
+/* A deliberately plain page with its own class names and a class-based dark mode.
+   It knows nothing about the kit. All figures are made up. */
+body{font-family:Arial,sans-serif;margin:0;background:#f2f2f2;color:#222}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.topbar{background:#ddd;padding:14px 18px;margin-bottom:12px}
+.topbar h1{font-size:20px;margin:0}.topbar p{margin:4px 0 0;font-size:13px}
+.toolbar{background:#fff;border:1px solid #ccc;padding:10px 14px;margin-bottom:12px}
+.toolbar button{padding:5px 12px;margin-right:6px}
+.toolbar button.on{font-weight:bold;text-decoration:underline}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+.tile{background:#fff;border:1px solid #ccc;padding:14px}
+.tile b{display:block;font-size:26px}.tile span{font-size:12px}
+.panel{background:#fff;border:1px solid #ccc;padding:14px;margin-bottom:12px}
+.panel h2{font-size:16px;margin:0 0 10px}
+.tab[hidden]{display:none}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid #ccc;padding:6px;text-align:left}th{background:#eee}
+body.dark{background:#15171c;color:#e6e6e6}
+.dark .topbar,.dark .toolbar,.dark .tile,.dark .panel{background:#22252d;border-color:#444}
+.dark th{background:#333}
+</style>
+<style id="dash-skin">
+/* ============================================================================
+   Brand tokens. THE ONE PLACE TO REBRAND.
+   Change these values and every accent, header, table head, hover, focus ring,
+   shadow and ambient light follows. Paste this block first, before
+   dashboard.css and glass-motion.css. The injector adds it for you when a page
+   has no --brand of its own.
+
+   Status colours (green / amber / red) are NOT here on purpose: they live in
+   dashboard.css and never change with the brand.
+
+   After editing, run:  python checks/check.py
+   It checks the text contrast of these pairs in both themes.
+   ============================================================================ */
+:root{
+  --brand:#3b5bdb;         /* fills with white text: active button, highlight        */
+  --brand-dark:#1e2f7a;    /* header gradient start, table heads (white text)        */
+  --brand-mid:#2c46b0;     /* header gradient end, table head hover (white text)     */
+  --brand-soft:#e7ecff;    /* row hover, total row, soft button fill                 */
+  --brand-text:#2f49b8;    /* brand-coloured text and focus rings on light surfaces  */
+  --brand-accent:#0ea5e9;  /* second colour in the ambient background light          */
+}
+[data-theme=dark]{
+  --brand-dark:#26357f;
+  --brand-mid:#3049ad;
+  --brand-soft:#1c2547;
+  --brand-text:#a5b8ff;    /* lighter, so it reads on dark surfaces                  */
+  --brand-accent:#1d4ed8;
+}
+
+/* ============================================================================
+   Single-file dashboard kit: glass + motion styles
+   Paste AFTER brand.css and dashboard.css, in the same style block.
+   Also used on its own by skin/dashboard_skin.py, so every token it reads from
+   the page has a fallback. Very large page? Put class="dash-lite" on <html>.
+   ============================================================================ */
+
+/* --- Edge properties for the stretchy highlight (clip-path inset per edge) --- */
+@property --pt{syntax:'<length>';inherits:false;initial-value:0px}
+@property --pb{syntax:'<length>';inherits:false;initial-value:0px}
+@property --pl{syntax:'<length>';inherits:false;initial-value:0px}
+@property --pr{syntax:'<length>';inherits:false;initial-value:0px}
+
+/* Everything brand-coloured below is mixed from the tokens in brand.css. */
+:root,[data-theme=dark]{
+  --fx-brand:var(--brand,#3b5bdb);
+  --fx-brand-dark:var(--brand-dark,var(--fx-brand));
+  --fx-accent:var(--brand-accent,var(--fx-brand));
+  --fx-tint:color-mix(in srgb,var(--fx-brand) 10%,transparent);      /* row hover            */
+  --fx-ring:color-mix(in srgb,var(--fx-brand) 35%,transparent);      /* hover ring, ink glow */
+  --fx-glow:color-mix(in srgb,var(--fx-brand-dark) 28%,transparent); /* header shadow        */
+}
+:root{
+  --fx-brand-text:var(--brand-text,var(--fx-brand));
+  --fx-ease:cubic-bezier(.16,1,.3,1);          /* long gentle settle (expo-out) */
+  --fx-spring:cubic-bezier(.34,1.56,.64,1);     /* small overshoot, for hovers/pops */
+  --fx-solid:#fff;
+  --fx-glass:rgba(255,255,255,.62);
+  --fx-glass-hi:rgba(255,255,255,.82);
+  --fx-edge:rgba(255,255,255,.85);
+  --fx-line:rgba(15,23,42,.07);
+  --fx-shd:0 1px 1px rgba(16,24,40,.03),0 6px 20px color-mix(in srgb,var(--fx-brand-dark) 7%,transparent);
+  --fx-shd2:0 18px 44px color-mix(in srgb,var(--fx-brand-dark) 16%,transparent);
+  --fx-blur:blur(18px) saturate(160%);
+  --fx-amb1:color-mix(in srgb,var(--fx-brand) 16%,transparent);
+  --fx-amb2:color-mix(in srgb,var(--fx-accent) 10%,transparent);
+}
+[data-theme=dark]{
+  --fx-brand-text:var(--brand-text,color-mix(in srgb,var(--fx-brand) 45%,#fff));
+  --fx-solid:#1a1d2e;
+  --fx-glass:rgba(26,29,46,.58);
+  --fx-glass-hi:rgba(34,38,58,.74);
+  --fx-edge:rgba(255,255,255,.07);
+  --fx-line:rgba(255,255,255,.07);
+  --fx-shd:0 1px 2px rgba(0,0,0,.25),0 4px 12px rgba(0,0,0,.25);
+  --fx-shd2:0 16px 40px rgba(0,0,0,.5);
+  --fx-blur:blur(18px) saturate(150%);
+  --fx-amb1:color-mix(in srgb,var(--fx-brand) 13%,transparent);
+  --fx-amb2:color-mix(in srgb,var(--fx-accent) 13%,transparent);
+}
+
+/* --- Ambient light (DashMotion.init() adds <div class="dash-amb"><i></i><i></i><i></i></div>) --- */
+/* ambient-body:start (the injector drops this rule for adapters marked no-ambient) */
+body{background-image:radial-gradient(900px 520px at 88% -12%,var(--fx-amb1),transparent 60%),radial-gradient(720px 440px at 8% 112%,var(--fx-amb2),transparent 60%);background-attachment:fixed}
+/* ambient-body:end */
+.dash-amb{position:fixed;inset:-15%;z-index:-1;pointer-events:none;overflow:hidden}
+.dash-amb i{position:absolute;width:48vw;height:48vw;border-radius:50%;filter:blur(100px)}
+.dash-amb i:nth-child(1){background:var(--fx-brand);opacity:.24;left:55%;top:-12%;animation:fx-d1 38s ease-in-out infinite alternate}
+.dash-amb i:nth-child(2){background:var(--fx-accent);opacity:.16;left:-10%;top:50%;animation:fx-d2 46s ease-in-out infinite alternate}
+.dash-amb i:nth-child(3){background:color-mix(in srgb,var(--fx-brand) 50%,#fff);opacity:.20;left:30%;top:35%;animation:fx-d3 54s ease-in-out infinite alternate}
+[data-theme=dark] .dash-amb i:nth-child(1){background:var(--fx-brand-dark);opacity:.30}
+[data-theme=dark] .dash-amb i:nth-child(3){background:var(--fx-brand);opacity:.12}
+@keyframes fx-d1{to{transform:translate(-14vw,12vh) scale(1.15)}}
+@keyframes fx-d2{to{transform:translate(16vw,-10vh) scale(1.1)}}
+@keyframes fx-d3{to{transform:translate(-8vw,-14vh) scale(.9)}}
+
+/* --- Frosted glass surfaces: containers only, never rows or cells --- */
+.cd,.glass,.fbar,.tw{background:var(--fx-glass);-webkit-backdrop-filter:var(--fx-blur);backdrop-filter:var(--fx-blur);
+  border-color:var(--fx-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 1px var(--fx-line),var(--fx-shd)}
+[data-theme=dark] .cd,[data-theme=dark] .glass,[data-theme=dark] .fbar,[data-theme=dark] .tw{box-shadow:0 0 0 1px var(--fx-line),var(--fx-shd)}
+.cd{transition:transform .5s var(--fx-spring),box-shadow .3s,border-color .3s,background .3s}
+.cd.lift:hover,.kc:hover,.cc:hover{transform:translateY(-4px);background:var(--fx-glass-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 1px var(--fx-ring),var(--fx-shd2)}
+.hdr{box-shadow:0 16px 40px var(--fx-glow),inset 0 1px 0 rgba(255,255,255,.22);position:relative;overflow:hidden}
+.hdr:after{content:"";position:absolute;right:-70px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.17),transparent 65%);pointer-events:none}
+.hdr>*{position:relative;z-index:1}
+.tbl-search input,.fbar select,.fbar button:not(:hover),.rev-ctrl select{background-color:rgba(255,255,255,.7);border-color:var(--fx-line)}
+[data-theme=dark] .tbl-search input,[data-theme=dark] .fbar select,[data-theme=dark] .fbar button:not(:hover),[data-theme=dark] .rev-ctrl select{background-color:rgba(26,29,46,.55)}
+tbody tr:hover{background:var(--fx-tint)}
+.kv,.cv,[data-count]{font-variant-numeric:tabular-nums}
+
+/* --- Stretchy highlight: DashMotion.ink(group) puts one of these under any button group --- */
+.dash-ink-host{position:relative;isolation:isolate}
+.dash-ink{position:absolute;left:0;top:0;pointer-events:none;z-index:-1;background:var(--fx-brand);
+  clip-path:inset(var(--pt) var(--pr) var(--pb) var(--pl) round var(--ink-r,8px));filter:drop-shadow(0 4px 10px var(--fx-ring))}
+.dash-ink-host>button,.dash-ink-host>a{background:transparent!important;border-color:transparent!important;transition:color .25s}
+.dash-ink-host>:not(.active):not(.on):not([aria-selected=true]):hover{color:var(--fx-brand-text)}
+.dash-ink-host>.active,.dash-ink-host>.on,.dash-ink-host>[aria-selected=true]{color:#fff!important}
+
+/* --- Progress / gauges fill in --- */
+.pf{transition:width 1s var(--fx-ease)}
+
+/* --- Accessibility + heavy-dashboard mode --- */
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.dash-lite .cd,.dash-lite .glass,.dash-lite .fbar,.dash-lite .tw{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card,var(--panel,var(--fx-solid)))}
+.dash-lite .dash-amb{display:none}
+
+
+/* skin extras: pages not built on this kit's markup */
+.dash-skin .hdr{box-shadow:0 10px 30px var(--fx-glow)}
+.dash-skin .cd{transition:transform .35s var(--fx-spring),box-shadow .35s var(--fx-ease)}
+.dash-skin .cd:hover{transform:translateY(-3px)}
+.dash-skin .tw:hover,.dash-skin .fbar:hover{transform:none}
+.dash-lite.dash-skin .cd:hover{transform:none}
+.dash-noamb .dash-amb{display:none}
+/* dark mode: a page's own dark button text can be unreadable on dark glass */
+.dash-skin[data-theme=dark] .fbar button:not(.on):not(.active):not(:hover),.dash-skin [data-theme=dark] .fbar button:not(.on):not(.active):not(:hover){color:var(--fx-brand-text)}
+
+/* Example adapter for demo/plain_report.html, a page with its own class names.
+   It says which blocks enter one after another, and gives them the glass surface.
+   @blocks .topbar, .toolbar, .tile, .panel
+   @root main
+*/
+.topbar{background:linear-gradient(135deg,var(--brand-dark),var(--brand-mid));color:#fff;border-radius:10px;box-shadow:0 10px 30px var(--fx-glow)}
+.tile,.panel,.toolbar{background:var(--fx-glass);-webkit-backdrop-filter:var(--fx-blur);backdrop-filter:var(--fx-blur);border:1px solid var(--fx-edge);border-radius:10px;box-shadow:0 0 0 1px var(--fx-line),var(--fx-shd)}
+.tile{transition:transform .45s var(--fx-spring),box-shadow .3s}
+.tile:hover{transform:translateY(-4px);box-shadow:0 0 0 1px var(--fx-ring),var(--fx-shd2)}
+.panel th{background:var(--brand-dark);color:#fff}
+.dash-lite .tile,.dash-lite .panel,.dash-lite .toolbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fx-solid)}
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar"><h1>Weekly stock report</h1><p>Example Outfitters, made-up data</p></div>
+  <div class="toolbar">
+    <button class="on" onclick="show('levels',this)">Stock levels</button><button onclick="show('orders',this)">Open orders</button>
+    <button onclick="document.body.classList.toggle('dark')">Dark</button>
+  </div>
+  <div class="tiles">
+    <div class="tile"><b>4,820</b><span>Units on hand</span></div>
+    <div class="tile"><b>31</b><span>Items below minimum</span></div>
+    <div class="tile"><b>96.4%</b><span>In-stock rate</span></div>
+    <div class="tile"><b>12</b><span>Open orders</span></div>
+  </div>
+  <div class="tab" id="levels"><div class="panel"><h2>Stock levels</h2>
+    <table><tr><th>Item</th><th>On hand</th><th>Minimum</th></tr>
+    <tr><td>Item A</td><td>420</td><td>300</td></tr><tr><td>Item B</td><td>85</td><td>120</td></tr>
+    <tr><td>Item C</td><td>1,240</td><td>900</td></tr><tr><td>Item D</td><td>60</td><td>60</td></tr></table></div></div>
+  <div class="tab" id="orders" hidden><div class="panel"><h2>Open orders</h2>
+    <table><tr><th>Order</th><th>Item</th><th>Units</th></tr>
+    <tr><td>Example 1</td><td>Item B</td><td>150</td></tr><tr><td>Example 2</td><td>Item D</td><td>80</td></tr></table></div></div>
+</main>
+<script>
+function show(id,b){
+  document.querySelectorAll(".tab").forEach(function(t){t.hidden=t.id!==id});
+  document.querySelectorAll(".toolbar button").forEach(function(x){x.classList.toggle("on",x===b)});
+}
+</script>
+<script id="dash-skin-js">
+/* ============================================================================
+   Single-file dashboard kit: motion
+   Paste into a script tag at the end of the page body, then call DashMotion.init().
+   Plain JS, no libraries, works from file://. Respects prefers-reduced-motion
+   and html.dash-lite.
+
+   DashMotion.init(opts)          ambient light, entrance stagger, count-ups, typed
+                                  titles, stretchy ink under every [data-ink] group
+   DashMotion.swap(el, html, dir) blur-through content change (tabs / views / pages)
+   DashMotion.enter(root)         staggered blur-in of the blocks inside root
+   DashMotion.countUp(root)       animate every [data-count="1234"] from 0
+   DashMotion.bars(root)          fill every .pf[data-w="83"] from 0
+   DashMotion.typeIn(el, text)    type a title in
+   DashMotion.ink(group)          stretchy highlight that follows the .active/.on child
+   DashMotion.punch(root,{selector}) big-page entrance after load (adapter @punch; see 6.)
+   ============================================================================ */
+(function(){
+"use strict";
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const lite=()=>document.documentElement.classList.contains("dash-lite");
+const EASE="cubic-bezier(.16,1,.3,1)",SPRING="cubic-bezier(.34,1.56,.64,1)";
+const LEAD="cubic-bezier(.22,.9,.3,1)",TRAIL="cubic-bezier(.6,0,.2,1)";
+/* Blocks that arrive one after another. Containers only — never table rows. */
+const BLOCKS=".hdr,.fbar,.stit,.c4g>.cd,.kg>.cd,.cd,.glass,.tw,.tbl-search";
+
+/* 1. Staggered blur-in: top to bottom, 42ms apart, capped so long pages don't drag. */
+function enter(root,opts){
+  root=root||document;opts=opts||{};
+  if(RM)return;
+  const seen=new Set(),list=[];
+  root.querySelectorAll(opts.selector||BLOCKS).forEach(el=>{
+    if(seen.has(el))return;
+    for(let p=el.parentElement;p&&p!==root;p=p.parentElement)if(seen.has(p))return; /* parent already animates */
+    seen.add(el);list.push(el);
+  });
+  const blur=!lite(),big=!!opts.big;
+  list.forEach((el,i)=>{
+    const d=(opts.delay||0)+Math.min(i,big?14:16)*(big?60:42);el._dashD=d;
+    if(el.getBoundingClientRect().top>innerHeight*1.5)return;   /* off-screen: just show it */
+    const b=blur&&!(big&&el.classList.contains("dash-heavy"));          /* big pages: no blur on giant table panels */
+    el.animate([{opacity:0,transform:big?"translateY(28px) scale(.985)":"translateY(16px)",filter:b?"blur(10px)":"blur(0px)"},{opacity:1,transform:"none",filter:"blur(0px)"}],
+      {duration:big?700:blur?680:460,delay:d,easing:EASE,fill:"backwards"});
+  });
+}
+
+/* 2. Count-ups: <span data-count="602">602</span> — final value stays in the markup. */
+function countUp(root,animate){
+  (root||document).querySelectorAll("[data-count]").forEach(el=>{
+    const to=parseFloat(el.dataset.count)||0,dec=+(el.dataset.dec||0),pre=el.dataset.prefix||"",suf=el.dataset.suffix||"";
+    const fmt=n=>pre+n.toLocaleString(undefined,{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;
+    if(RM||animate===false||!to){el.textContent=fmt(to);return}
+    const blk=el.closest(".cd,.hdr,.glass"),t0=performance.now()+((blk&&blk._dashD)||0)+140,dur=1200;
+    let last=el.textContent=fmt(0);
+    const tick=t=>{
+      if(el.textContent!==last)return;                                          /* the page wrote a new value: stop */
+      const p=Math.min(1,Math.max(0,(t-t0)/dur)),e=p>=1?1:1-Math.pow(2,-10*p);last=el.textContent=fmt(to*e);if(p<1)requestAnimationFrame(tick)};
+    requestAnimationFrame(tick);
+  });
+}
+
+/* 3. Typed titles: <h1 data-type>Title</h1> types itself in. */
+/* Only bare data-type on a heading or plain text element: pages use data-type="X" as a data attribute
+   (e.g. on tbody filter groups), and typing those would wipe their rows. */
+const TYPE_SEL=":is(h1,h2,h3,h4,h5,h6,p,span,b,strong)[data-type=\"\"]";
+function typeIn(el,text,delay){
+  if(!el)return;text=text==null?el.textContent:text;
+  if(RM){el.textContent=text;return}
+  const n=text.length,d=Math.min(520,90+n*24),t0=performance.now()+(delay||0);
+  el.setAttribute("aria-label",text);el.textContent="\u200b";
+  const tick=t=>{const p=Math.min(1,Math.max(0,(t-t0)/d)),k=Math.round(n*(1-Math.pow(1-p,2)));el.textContent=text.slice(0,k)||"\u200b";if(p<1)requestAnimationFrame(tick)};
+  requestAnimationFrame(tick);
+}
+
+/* 4. Blur-through change: old content blurs out (170ms), new content blurs in, staggered. */
+/* The sequence number is per element, so swapping two containers at once never drops one of them. */
+function swap(el,html,dir,after){
+  dir=dir||0;const seq=el._dashSeq=(el._dashSeq||0)+1;
+  const commit=out=>{
+    if(seq!==el._dashSeq)return;
+    if(typeof html==="function")html(el);else el.innerHTML=html;
+    enter(el);countUp(el);bars(el);
+    el.querySelectorAll(TYPE_SEL).forEach(t=>typeIn(t));
+    if(after)after(el);
+    if(out)out.cancel();
+  };
+  el.getAnimations().forEach(a=>a.cancel());
+  if(RM||!el.firstElementChild){commit();return}
+  const out=el.animate([{opacity:1,filter:"blur(0px)",transform:"none"},{opacity:0,filter:lite()?"blur(0px)":"blur(12px)",transform:`translateX(${-dir*14}px) scale(.99)`}],
+    {duration:170,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"});
+  out.onfinish=()=>commit(out);
+}
+
+/* Fill-in progress bars: <div class="pf pg" style="width:83%" data-w="83">. The inline width is what
+   shows if script never runs or motion is reduced. */
+function bars(root){
+  if(RM)return;
+  (root||document).querySelectorAll(".pf[data-w]").forEach(p=>{p.style.width="0";setTimeout(()=>p.style.width=p.dataset.w+"%",280)});
+}
+
+/* 5. Stretchy highlight: a full-size layer cut with clip-path; the edge facing the move
+      travels in .36s, the trailing edge in .66s, so it stretches, then catches up. */
+function stretch(ink,host,target,instant){
+  const vertical=host.scrollHeight>host.clientHeight+4||getComputedStyle(host).flexDirection==="column";
+  ink.style.width=host.scrollWidth+"px";ink.style.height=host.scrollHeight+"px";
+  const W=host.scrollWidth,H=host.scrollHeight;
+  const v={"--pt":target.offsetTop,"--pb":H-target.offsetTop-target.offsetHeight,"--pl":target.offsetLeft,"--pr":W-target.offsetLeft-target.offsetWidth};
+  const prev=ink._dashPrev;
+  if(instant||RM||!prev){ink.style.transition="none";for(const k in v)ink.style.setProperty(k,v[k]+"px");void ink.offsetWidth;ink.style.transition=""}
+  else{
+    const fwd=vertical?v["--pt"]>=prev["--pt"]:v["--pl"]>=prev["--pl"];
+    const [a,b]=vertical?["--pt","--pb"]:["--pl","--pr"],[c,d]=vertical?["--pl","--pr"]:["--pt","--pb"];
+    const lead=fwd?b:a,trail=fwd?a:b;
+    ink.style.transition=`${lead} .36s ${LEAD}, ${trail} .66s ${TRAIL}, ${c} .36s ${LEAD}, ${d} .36s ${LEAD}`;
+    for(const k in v)ink.style.setProperty(k,v[k]+"px");
+  }
+  ink._dashPrev=v;
+}
+function ink(host){
+  if(!host||host._dashInk)return;
+  host.classList.add("dash-ink-host");
+  const el=document.createElement("span");el.className="dash-ink";el.setAttribute("aria-hidden","true");
+  const r=getComputedStyle(host.querySelector("button,a")||host).borderRadius;if(r&&r!=="0px")el.style.setProperty("--ink-r",r.split(" ")[0]);
+  host.prepend(el);host._dashInk=el;
+  const active=()=>host.querySelector(":scope>.active,:scope>.on,:scope>[aria-selected=true]");
+  const move=instant=>{const t=active();el.style.opacity=t?1:0;if(t)stretch(el,host,t,instant)};
+  move(true);
+  new MutationObserver(()=>move(false)).observe(host,{subtree:true,attributes:true,attributeFilter:["class","aria-selected"]});
+  addEventListener("resize",()=>move(true));
+}
+
+/* 6. Big-page entrance (opt-in; the skin's @punch). On multi-MB pages the normal entrance plays out
+      while the page is still loading, so nobody sees it. The skin's CSS keeps the blocks (until html.dash-ready)
+      hidden; once the page has loaded and painted, they slide in, the big numbers on screen count up
+      (ending on their exact original text), and small cards get a hover lift. */
+const NUM=/^(\s*[^\d\s-]{0,2}\s*)(-?\d{1,3}(?:,\d{3})+|-?\d+)(\.\d+)?(\s*(?:%|[KMB]|pts?|x)?\s*)$/;
+function bigNums(list){
+  const out=[];
+  for(const blk of list){
+    if(blk.getBoundingClientRect().top>innerHeight*1.2)continue;
+    const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let n,c=0;
+    while((n=w.nextNode())&&c++<400){
+      const el=n.parentElement;if(!el||el.childElementCount||out.includes(el))continue;
+      const m=NUM.exec(el.textContent);if(!m)continue;
+      const v=+m[2].replace(/,/g,"");if(!m[3]&&!m[2].includes(",")&&v>=1990&&v<=2100)continue;   /* years */
+      if(parseFloat(getComputedStyle(el).fontSize)<20)continue;
+      const r=el.getBoundingClientRect();if(!r.width||r.top>innerHeight)continue;
+      out.push(el);if(out.length>=24)return out;
+    }
+  }
+  return out;
+}
+function tickNum(el,delay){
+  const orig=el.textContent,m=NUM.exec(orig);if(!m)return;
+  const pre=m[1],int=m[2],dec=m[3]||"",suf=m[4],commas=int.includes(","),dp=dec?dec.length-1:0;
+  const to=parseFloat(int.replace(/,/g,"")+dec);if(!isFinite(to)||!to)return;
+  const fmt=v=>{let[a,b]=Math.abs(v).toFixed(dp).split(".");if(commas)a=a.replace(/\B(?=(\d{3})+(?!\d))/g,",");return pre+(v<0?"-":"")+a+(b?"."+b:"")+suf};
+  const fv=el.style.fontVariantNumeric;el.style.fontVariantNumeric="tabular-nums";
+  let last=el.textContent=fmt(0);const t0=performance.now()+delay,dur=1100;
+  const tick=t=>{
+    if(el.textContent!==last){el.style.fontVariantNumeric=fv;return}            /* the page changed it: stop */
+    const p=Math.min(1,Math.max(0,(t-t0)/dur));
+    if(p>=1){el.textContent=orig;el.style.fontVariantNumeric=fv;return}         /* exact original text */
+    last=el.textContent=fmt(to*(1-Math.pow(2,-10*p)));requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+/* frosted glass on small cards whose surface is a plain neutral colour (white/grey/dark slate);
+   coloured status tiles are left alone. Re-read on theme change so dark mode gets its own tint. */
+/* A pinned (sticky/fixed) bar is either frosted or solid, never see-through without blur: rows scroll under it
+   and would show through crisp, which makes the filters unreadable. So any pinned bar that has no live blur and
+   an alpha below 1 is painted in its OWN colour at 100%. Runs after glassy(), and again when the theme changes. */
+function solidBars(els){
+  if(!els||!els.length)return;
+  const apply=()=>els.forEach(el=>{
+    if(el._dashS){el.style.removeProperty("background-color");el._dashS=0}
+    const cs=getComputedStyle(el),bf=cs.backdropFilter||cs.webkitBackdropFilter||"none";
+    if(bf!=="none")return;                                            /* live blur: frosted by design */
+    const m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(cs.backgroundColor);
+    if(!m||m[4]==null)return;const a=+m[4];if(a<=0||a>=1)return;
+    el.style.setProperty("background-color",`rgb(${m[1]},${m[2]},${m[3]})`,"important");el._dashS=1});
+  apply();
+  let q=0;const mo=new MutationObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(apply)});
+  mo.observe(document.documentElement,{attributes:true,attributeFilter:["class","data-theme"]});
+  if(document.body)mo.observe(document.body,{attributes:true,attributeFilter:["class","data-theme"]});
+}
+function glassy(els,dense){
+  const apply=()=>els.forEach(el=>{
+    if(el._dashG){el.style.removeProperty("background-color");el.style.removeProperty("background-image");el.classList.remove("dash-glassy");el._dashG=0}
+    else if(el.style.backgroundColor||el.style.backgroundImage||el.style.background)return;   /* the page sets its own inline: leave it */
+    const cs=getComputedStyle(el),RX=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/g,img=cs.backgroundImage;
+    if(img.includes("url("))return;
+    /* blur cost scales with blurred AREA: on dense pages, full-width panels and sticky/fixed bars keep their
+       own surface. Cards get the glass. */
+    if(dense&&(el.getBoundingClientRect().width>innerWidth*.6||cs.position==="sticky"||cs.position==="fixed"))return;
+    const neutral=(r,g,b)=>Math.max(r,g,b)-Math.min(r,g,b)<=18,alpha=(r,g,b)=>(r+g+b)/3>128?.58:.52;
+    const m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(cs.backgroundColor);
+    let done=false;
+    if(m&&(m[4]==null||+m[4]>=.5)){                                   /* flat surface colour */
+      const r=+m[1],g=+m[2],b=+m[3];if(!neutral(r,g,b))return;          /* coloured tile: leave it */
+      el.style.setProperty("background-color",`rgba(${r},${g},${b},${alpha(r,g,b)})`,"important");done=true;
+    }
+    if(img!=="none"&&/gradient/.test(img)){                             /* surface drawn as a gradient (sheens) */
+      let ok=true,solid=false;
+      const out=img.replace(RX,(s,r,g,b,a)=>{r=+r;g=+g;b=+b;a=a==null?1:+a;if(a>=.5){solid=true;if(!neutral(r,g,b))ok=false;return `rgba(${r},${g},${b},${Math.min(a,alpha(r,g,b))})`}return s});
+      if(!ok){if(done)el.style.removeProperty("background-color");return}
+      if(solid){el.style.setProperty("background-image",out,"important");done=true}
+    }
+    if(!done)return;
+    el.classList.add("dash-glassy");el._dashG=1;
+  });
+  apply();
+  let q=0;const re=()=>{cancelAnimationFrame(q);q=requestAnimationFrame(apply)};
+  const mo=new MutationObserver(re);mo.observe(document.documentElement,{attributes:true,attributeFilter:["class","data-theme"]});
+  if(document.body)mo.observe(document.body,{attributes:true,attributeFilter:["class","data-theme"]});
+}
+/* tab / view switches: when one of these panels becomes visible (class, hidden or style change),
+   its children slide and blur in top to bottom instead of just appearing. Rows are never animated. */
+function views(sel){
+  document.querySelectorAll(sel).forEach(v=>{
+    let shown=!!v.offsetParent,q=0;
+    new MutationObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(()=>{
+      const now=!!v.offsetParent;
+      if(now&&!shown&&!RM)enter(v,{selector:":scope > *",big:true});
+      shown=now;
+    })}).observe(v,{attributes:true,attributeFilter:["class","hidden","style"]});
+  });
+}
+function punch(root,opts){
+  opts=opts||{};const H=document.documentElement,sel=opts.selector||BLOCKS;
+  const go=()=>{
+    const r=(typeof root==="string"?document.querySelector(root):root)||document.body;
+    const timedOut=performance.now()>8800;                        /* the 9 s CSS safety reveal already showed them */
+    H.classList.add("dash-ready");
+    const list=[...r.querySelectorAll(sel)];
+    /* giant panels (big tables) keep the look but skip the frosted blur and hover lift: those are what make a very large page stutter */
+    list.forEach(el=>{if(el.getElementsByTagName("*").length>2500)el.classList.add("dash-heavy")});
+    document.querySelectorAll("table").forEach(tb=>{if(tb.rows.length<150)return;
+      for(let p=tb.parentElement;p&&p!==document.body;p=p.parentElement){const f=getComputedStyle(p);if(f.backdropFilter!=="none"||f.webkitBackdropFilter&&f.webkitBackdropFilter!=="none")p.classList.add("dash-heavy")}});
+    /* dense pages: live backdrop blur on full-width panels and sticky/fixed bars makes scrolling stutter,
+       so there they keep their glass tint without the blur (.dash-flat).
+       Cards and KPI tiles keep full blur, and the entrance blur still plays. Small pages keep blur everywhere. */
+    const dense=document.getElementsByTagName("*").length>4000||list.length>30;
+    const bars=[];
+    r.querySelectorAll(sel+",.cd,.tw,.fbar,.glass").forEach(el=>{const cs=getComputedStyle(el),pin=cs.position==="sticky"||cs.position==="fixed";
+      if(dense&&(el.getBoundingClientRect().width>innerWidth*.6||pin))el.classList.add("dash-flat");
+      if(pin)bars.push(el)});
+    window.__dashPunch={at:Math.round(performance.now()),blocks:list.length,timedOut,dense};   /* for checks: when the entrance began */
+    glassy(list.filter(el=>!el.classList.contains("dash-heavy")&&el.getElementsByTagName("*").length<1500),dense);   /* glass is not motion */
+    solidBars(bars);   /* after glassy: reads the tint glassy just set; its theme observer runs after glassy's too */
+    if(RM)return;
+    if(!timedOut)enter(r,{selector:sel,big:true});
+    list.forEach(el=>{const cs=getComputedStyle(el);
+      if(el.getElementsByTagName("*").length<300&&cs.position!=="sticky"&&cs.position!=="fixed"&&el.getBoundingClientRect().width<innerWidth*.6)el.classList.add("dash-lift")});
+    if(!timedOut)bigNums(list).forEach(el=>{const b=list.find(x=>x.contains(el));tickNum(el,((b&&b._dashD)||0)+180)});
+    if(opts.views)views(opts.views);
+  };
+  const later=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>"requestIdleCallback" in window?requestIdleCallback(go,{timeout:400}):setTimeout(go,60)));
+  if(document.readyState==="complete")later();else addEventListener("load",later,{once:true});
+}
+
+/* init: ambient light + first-load entrance + count-ups + typed titles + inks */
+function init(opts){
+  opts=opts||{};
+  if(!document.querySelector(".dash-amb")&&!lite()){const a=document.createElement("div");a.className="dash-amb";a.setAttribute("aria-hidden","true");a.innerHTML="<i></i><i></i><i></i>";document.body.prepend(a)}
+  document.querySelectorAll(opts.inks||"[data-ink],.rev-ctrl .tog").forEach(ink);
+  if(opts.enter!==false)enter(document.querySelector(opts.root||".ctr")||document.body);
+  countUp(document,opts.enter!==false);
+  document.querySelectorAll(TYPE_SEL).forEach(t=>typeIn(t,null,120));
+  bars(document);
+}
+
+window.DashMotion={init,enter,countUp,bars,typeIn,swap,ink,stretch,punch,EASE,SPRING};
+})();
+
+
+(function(){
+  var H=document.documentElement;H.classList.add("dash-skin");
+  if(false)H.classList.add("dash-lite");
+  /* class-based dark modes -> data-theme, so the glass tokens follow the theme */
+  if(!false){
+    var sync=function(){var b=document.body,d=(b&&(b.classList.contains("dark")||b.classList.contains("dark-mode")))||H.classList.contains("dark")||H.classList.contains("dark-mode");
+      if(d)H.setAttribute("data-theme","dark");else H.removeAttribute("data-theme")};
+    sync();new MutationObserver(sync).observe(H,{attributes:true,attributeFilter:["class"],subtree:false});
+    if(document.body)new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  }
+  var A={"blocks": ".topbar, .toolbar, .tile, .panel", "root": "main", "noambient": false, "punch": false};
+  var go=function(){try{
+    if(!A){DashMotion.init({inks:"[data-ink]",root:document.querySelector(".ctr")?".ctr":"body"});return}
+    if(A.noambient)H.classList.add("dash-noamb");
+    var r=(A.root&&document.querySelector(A.root))||document.querySelector(".ctr")||document.body;
+    DashMotion.init({inks:"[data-ink]",enter:false,root:"body"});
+    if(A.punch)DashMotion.punch(r,{selector:A.blocks||undefined,views:A.views||undefined});
+    else DashMotion.enter(r,A.blocks?{selector:A.blocks}:undefined);
+  }catch(e){}};
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- this page already contains the kit, so the injector should leave it alone -->
+<meta name="dashboard-skin" content="off">
+<title>Example Outfitters: weekly sales (synthetic data)</title>
+<style>
+/*{{BRAND_CSS}}*/
+/*{{DASHBOARD_CSS}}*/
+/*{{GLASS_CSS}}*/
+/* page-specific */
+.spacer{flex:1}
+.g3{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:900px){.g3{grid-template-columns:1fr}}
+.g3 .row{display:flex;justify-content:space-between;align-items:center;margin:6px 0 4px}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--txt2);font-size:11px}
+.chart .bar{fill:var(--brand)}
+.chart .goal{stroke:var(--txt2);stroke-dasharray:4 4}
+footer{color:var(--txt2);font-size:.72rem;padding:8px 2px}
+</style>
+</head>
+<body>
+<div class="ctr">
+  <div class="hdr">
+    <div class="hdr-l"><div class="hdr-t">
+      <h1 data-type>Example Outfitters: weekly sales</h1>
+      <p>Fictional retailer, synthetic data, week 12</p>
+    </div></div>
+    <div class="hdr-r">
+      <div class="hdr-s"><div class="v" id="nLoc"></div><div class="l">Locations shown</div></div>
+      <button class="tb" id="theme" type="button">Dark mode</button>
+    </div>
+  </div>
+
+  <div class="fbar" id="filterBar">
+    <label for="fRegion">Region</label><select id="fRegion"></select>
+    <label for="fFormat">Format</label><select id="fFormat"></select>
+    <button id="reset" type="button">Reset</button>
+    <span class="spacer"></span>
+    <span class="rev-ctrl" style="margin:0"><label>View</label>
+      <span class="tog" id="views" data-ink>
+        <button type="button" class="active" data-view="table">Locations</button>
+        <button type="button" data-view="regions">Regions</button>
+        <button type="button" data-view="trend">12-week trend</button>
+      </span></span>
+  </div>
+
+  <div class="stit">Core metrics</div>
+  <div class="c4g" id="core"></div>
+  <div class="stit">KPI tiles</div>
+  <div class="kg" id="kpis"></div>
+  <div id="view"></div>
+  <footer>All locations and figures are randomly generated for this demo.</footer>
+</div>
+
+<script id="data" type="application/json">/*{{DATA}}*/</script>
+<script>
+/*{{MOTION_JS}}*/
+</script>
+<script>
+"use strict";
+/* Status bands: share of goal. Change them here. */
+const BANDS={good:1.0,near:.95};
+const DATA=JSON.parse(document.getElementById("data").textContent);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=n=>Math.round(n).toLocaleString("en-US"),money=n=>"$"+num(n),pct=v=>(v*100).toFixed(1)+"%";
+const band=v=>v>=BANDS.good?"g":v>=BANDS.near?"a":"r";
+const pill=v=>`<span class="p${band(v)}2">${pct(v)}</span>`;
+const bar=v=>{const w=Math.min(100,v*100).toFixed(1);return `<div class="pb"><div class="pf p${band(v)}" style="width:${w}%" data-w="${w}"></div></div>`};
+const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0);
+const state={region:"",format:"",q:"",sort:"sales",desc:true,view:"table"};
+
+const rowsNow=()=>DATA.locations.filter(r=>(!state.region||r.region===state.region)&&(!state.format||r.format===state.format));
+
+function tiles(){
+  const R=rowsNow(),s=sum(R,"sales"),g=sum(R,"goal"),o=sum(R,"orders"),u=sum(R,"units"),v=sum(R,"visits"),t=sum(R,"signups");
+  $("nLoc").textContent=R.length;
+  const core=[["Sales",s,"$","",0,s/g,"Goal "+money(g)],
+    ["Orders",o,"","",0,o/sum(R,"orders_goal"),"Goal "+num(sum(R,"orders_goal"))],
+    ["Units",u,"","",0,u/sum(R,"units_goal"),"Goal "+num(sum(R,"units_goal"))],
+    ["Conversion",o/v*100,"","%",1,o/v/DATA.conversion_goal,"Goal "+pct(DATA.conversion_goal)]];
+  $("core").innerHTML=core.map(([l,val,pre,suf,dec,att,goal])=>`<div class="cd cc"><div class="cl">${l}</div>
+    <div class="cv" data-count="${val}" data-prefix="${pre}" data-suffix="${suf}" data-dec="${dec}">${pre}${val.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec})}${suf}</div>
+    <div class="cg">${goal}</div>${bar(att)}<div class="cd2">${pill(att)} of goal</div></div>`).join("");
+  const at=R.filter(r=>r.sales>=r.goal*BANDS.good).length,cl=R.filter(r=>band(r.sales/r.goal)==="a").length;
+  const k=[["Avg order",money(s/o),"sales / orders",1],["Units per order",(u/o).toFixed(2),"units / orders",1],
+    ["Visits",num(v),"all doors",2],["Per location",money(s/R.length),"avg sales",2],
+    ["Sign-up rate",pct(t/o),"of orders",3],["Sign-ups",num(t),"loyalty",3],
+    ["At goal",at,"locations",4],["Behind",R.length-at-cl,"locations",4]];
+  $("kpis").innerHTML=k.map(([l,x,sub,c])=>`<div class="cd kc kg${c}"><div class="kl">${l}</div><div class="kv">${x}</div><div class="ks">${sub}</div></div>`).join("");
+}
+
+const COLS=[["name","Location","nc"],["region","Region",""],["format","Format",""],["sales","Sales","ar"],["goal","Goal","ar"],["att","% of goal",""],["orders","Orders","ar"],["units","Units","ar"],["signups","Sign-ups","ar"]];
+function tableRows(){
+  const q=state.q.toLowerCase(),k=state.sort,f=state.desc?-1:1;
+  return rowsNow().map(r=>({...r,att:r.sales/r.goal})).filter(r=>!q||(r.name+" "+r.region+" "+r.format).toLowerCase().includes(q))
+    .sort((a,b)=>f*(typeof a[k]==="string"?a[k].localeCompare(b[k]):a[k]-b[k]));
+}
+function drawTable(){            /* instant on purpose: no animation on sort, search or filter */
+  const R=tableRows(),s=sum(R,"sales"),g=sum(R,"goal");
+  $("tb").innerHTML=R.map(r=>`<tr><td class="nc">${esc(r.name)}</td><td>${esc(r.region)}</td><td>${esc(r.format)}</td><td class="ar">${money(r.sales)}</td><td class="ar">${money(r.goal)}</td><td>${pill(r.att)}</td><td class="ar">${num(r.orders)}</td><td class="ar">${num(r.units)}</td><td class="ar">${r.signups?num(r.signups):'<span class="z-flag">0</span>'}</td></tr>`).join("")
+    +(R.length?`<tr class="tr-tot"><td class="nc">Total</td><td></td><td></td><td class="ar">${money(s)}</td><td class="ar">${money(g)}</td><td>${pill(s/g)}</td><td class="ar">${num(sum(R,"orders"))}</td><td class="ar">${num(sum(R,"units"))}</td><td class="ar">${num(sum(R,"signups"))}</td></tr>`:`<tr><td colspan="${COLS.length}">No locations match.</td></tr>`);
+  $("cnt").textContent=R.length+" of "+rowsNow().length;
+  document.querySelectorAll("#tbl th").forEach(h=>{const on=h.dataset.k===state.sort;h.setAttribute("aria-sort",on?(state.desc?"descending":"ascending"):"none");h.querySelector("i").textContent=on?(state.desc?" \u25BC":" \u25B2"):""});
+}
+const VIEWS={
+  table(){return `<div class="stit">Locations</div><div class="tbl-search"><input id="q" placeholder="Search name, region or format" aria-label="Search locations" value="${esc(state.q)}"><span class="ts-count" id="cnt"></span></div>
+    <div class="cd tw"><table id="tbl"><thead><tr>${COLS.map(c=>`<th tabindex="0" data-k="${c[0]}">${c[1]}<i style="font-style:normal"></i></th>`).join("")}</tr></thead><tbody id="tb"></tbody></table></div>`},
+  regions(){const R=rowsNow();return `<div class="stit">Regions</div><div class="g3">`+[...new Set(R.map(r=>r.region))].sort().map(n=>{const x=R.filter(r=>r.region===n),a=sum(x,"sales")/sum(x,"goal");
+    return `<div class="cd lift"><h3>${esc(n)}</h3><div class="row"><span>${x.length} locations, ${money(sum(x,"sales"))}</span>${pill(a)}</div>${bar(a)}</div>`}).join("")+`</div>`},
+  trend(){const R=rowsNow(),w=DATA.weeks.map((_,i)=>R.reduce((a,r)=>a+r.trend[i],0)),g=sum(R,"goal"),m=Math.max(...w,g)*1.1,W=960,H=260,b=W/w.length;
+    return `<div class="stit">Sales by week</div><div class="cd"><svg class="chart" viewBox="0 0 ${W} ${H+24}" role="img" aria-label="Weekly sales, last 12 weeks, with the weekly goal as a dashed line">${w.map((v,i)=>`<rect class="bar" x="${i*b+10}" y="${H-v/m*H}" width="${b-20}" height="${v/m*H}" rx="4"><title>${esc(DATA.weeks[i])}: ${money(v)}</title></rect><text x="${i*b+b/2}" y="${H+16}" text-anchor="middle">${esc(DATA.weeks[i])}</text>`).join("")}<line class="goal" x1="0" x2="${W}" y1="${H-g/m*H}" y2="${H-g/m*H}"/><text x="${W-4}" y="${H-g/m*H-6}" text-anchor="end">Goal ${money(g)}</text></svg></div>`}
+};
+/* call after any view markup lands: fills the table and hooks its controls */
+function wire(){
+  if(state.view!=="table")return;
+  drawTable();
+  $("q").addEventListener("input",e=>{state.q=e.target.value;drawTable()});
+  document.querySelectorAll("#tbl th").forEach(h=>{
+    const go=()=>{const k=h.dataset.k;if(state.sort===k)state.desc=!state.desc;else{state.sort=k;state.desc=!["name","region","format"].includes(k)}drawTable()};
+    h.addEventListener("click",go);h.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});
+  });
+}
+/* filters re-render instantly; only a view change goes through swap() */
+function refresh(){tiles();$("view").innerHTML=VIEWS[state.view]();wire()}
+
+const opts=(id,k,all)=>{$(id).innerHTML=`<option value="">${all}</option>`+[...new Set(DATA.locations.map(r=>r[k]))].sort().map(v=>`<option>${esc(v)}</option>`).join("")};
+opts("fRegion","region","All regions");opts("fFormat","format","All formats");
+$("fRegion").onchange=e=>{state.region=e.target.value;refresh()};
+$("fFormat").onchange=e=>{state.format=e.target.value;refresh()};
+$("reset").onclick=()=>{state.region=state.format=state.q="";$("fRegion").value=$("fFormat").value="";refresh()};
+$("theme").onclick=()=>{const h=document.documentElement,d=h.getAttribute("data-theme")!=="dark";if(d)h.setAttribute("data-theme","dark");else h.removeAttribute("data-theme");$("theme").textContent=d?"Light mode":"Dark mode"};
+$("views").onclick=e=>{
+  const b=e.target.closest("button");if(!b||b.dataset.view===state.view)return;
+  const all=[...$("views").querySelectorAll("button")],dir=all.indexOf(b)>all.findIndex(x=>x.dataset.view===state.view)?1:-1;
+  all.forEach(x=>x.classList.toggle("active",x===b));state.view=b.dataset.view;
+  DashMotion.swap($("view"),VIEWS[state.view](),dir,wire);
+};
+refresh();
+DashMotion.init();
+</script>
+</body>
+</html>

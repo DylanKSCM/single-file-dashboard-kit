@@ -1,0 +1,11 @@
+/* Example adapter for demo/plain_report.html, a page with its own class names.
+   It says which blocks enter one after another, and gives them the glass surface.
+   @blocks .topbar, .toolbar, .tile, .panel
+   @root main
+*/
+.topbar{background:linear-gradient(135deg,var(--brand-dark),var(--brand-mid));color:#fff;border-radius:10px;box-shadow:0 10px 30px var(--fx-glow)}
+.tile,.panel,.toolbar{background:var(--fx-glass);-webkit-backdrop-filter:var(--fx-blur);backdrop-filter:var(--fx-blur);border:1px solid var(--fx-edge);border-radius:10px;box-shadow:0 0 0 1px var(--fx-line),var(--fx-shd)}
+.tile{transition:transform .45s var(--fx-spring),box-shadow .3s}
+.tile:hover{transform:translateY(-4px);box-shadow:0 0 0 1px var(--fx-ring),var(--fx-shd2)}
+.panel th{background:var(--brand-dark);color:#fff}
+.dash-lite .tile,.dash-lite .panel,.dash-lite .toolbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fx-solid)}

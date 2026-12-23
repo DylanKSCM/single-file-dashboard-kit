@@ -1,0 +1,15 @@
+# Real data never belongs in this repo
+*.xlsx
+*.xlsb
+*.xlsm
+*.xls
+*.csv
+!/sample_data/*.csv
+*.msg
+*.eml
+.env*
+
+__pycache__/
+*.pyc
+*.bak*
+/output/
